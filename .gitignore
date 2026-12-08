@@ -1,0 +1,25 @@
+# data: downloaded or generated, never committed (too big, and reproducible)
+data/
+data_sample/
+
+# dbt build output
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/.user.yml
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# editors / OS
+.DS_Store
+.vscode/
+.idea/
+
+# secrets (Google Sheets key, etc.)
+.streamlit/secrets.toml
+*.json.key

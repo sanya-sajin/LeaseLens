@@ -1,0 +1,88 @@
+name: leaselens
+version: "0.1.0"
+config-version: 2
+profile: leaselens
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+# Runs before any model: creates reusable SQL functions inside DuckDB.
+# They are saved in the database file, so the app can call the exact same
+# address-cleaning logic on whatever a user types in.
+on-run-start:
+  - "{{ create_udfs() }}"
+
+models:
+  leaselens:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table
+
+vars:
+  # How far back a record counts as "recent" in reports and scores.
+  recent_years: 3
+
+  # A mailing address shared by more owners than this is probably a big
+  # management company, law firm or bank. We still show it, but we do not use
+  # it to merge owners into one network (it would glue unrelated landlords).
+  max_owners_per_mailing_address: 60
+
+  # Street suffix spellings -> one canonical spelling. Used by norm_street().
+  # Add to this list when you find a spelling that fails to match.
+  street_suffixes:
+    STREET: ST
+    STR: ST
+    AVENUE: AVE
+    AV: AVE
+    AVE: AVE
+    ROAD: RD
+    PLACE: PL
+    TERRACE: TER
+    TERR: TER
+    BOULEVARD: BLVD
+    BLV: BLVD
+    PARKWAY: PKWY
+    PKY: PKWY
+    SQUARE: SQ
+    COURT: CT
+    DRIVE: DR
+    LANE: LN
+    HIGHWAY: HWY
+    CIRCLE: CIR
+    PARK: PK
+    WHARF: WHF
+    ROW: ROW
+    WAY: WAY
+    PLAZA: PLZ
+    STREETS: ST
+
+  # Words stripped from owner names before comparing them, so
+  # "SUNRISE HOLDINGS L.L.C." and "SUNRISE HOLDINGS LLC" look the same.
+  owner_name_noise: [LLC, L L C, INC, CORP, CORPORATION, CO, COMPANY, LTD, LP, LLP,
+                     TRUST, TR, TRS, TRUSTEE, TRUSTEES, NOMINEE, REALTY, THE]
+
+  # Words that mark an owner as a business entity rather than a person.
+  entity_markers: [LLC, L L C, INC, CORP, CORPORATION, LP, LLP, LTD, TRUST, TR, TRS,
+                   REALTY, PROPERTIES, HOLDINGS, MANAGEMENT, MGMT, ASSOCIATES, PARTNERS,
+                   GROUP, INVESTMENTS, CAPITAL, VENTURES, DEVELOPMENT, NOMINEE]
+
+  # Complaint/violation text -> category. First matching rule wins, so put
+  # specific rules above general ones. Patterns are case-insensitive regexes
+  # matched against the violation description or the 311 case type/title.
+  # 311 requests that match no category (potholes, street lights...) are dropped.
+  categories:
+    - {category: heat,              label: "Heat / hot water",        pattern: 'HEAT|HOT WATER|BOILER|FURNACE'}
+    - {category: pests,             label: "Rodents / pests",         pattern: 'RODENT|MICE|MOUSE|(^|[^A-Z])RATS?([^A-Z]|$)|PEST|INSECT|ROACH|BED ?BUG|EXTERMINAT|SKUNK'}
+    - {category: mold_water,        label: "Mold / leaks / dampness", pattern: 'MOLD|DAMP|LEAK|MOISTURE|WATER INTRUSION|PLUMBING'}
+    - {category: fire_safety,       label: "Fire safety / exits",     pattern: 'SMOKE|CARBON MONOXIDE|CO ALARM|EGRESS|FIRE|SPRINKLER|(^|[^A-Z])EXIT'}
+    - {category: structural,        label: "Structural / unsafe",     pattern: 'STRUCTUR|UNSAFE|DANGEROUS|PORCH|STAIR|RAILING|ROOF|FOUNDATION|CEILING'}
+    - {category: electrical,        label: "Electrical",              pattern: 'ELECTRIC|WIRING|OUTLET'}
+    - {category: living_conditions, label: "Poor living conditions",  pattern: 'LIVING CONDITION|POOR CONDITION|UNSANITARY|SANITARY|OWNER.?S RESPONSIBILIT|INSTALLATION AND MAINTENANCE'}
+    - {category: trash,             label: "Trash / sanitation",      pattern: 'TRASH|BARREL|DUMPSTER|OVERFLOWING|ILLEGAL DUMP|IMPROPER STORAGE'}
+    - {category: permits,           label: "Unpermitted work",        pattern: 'PERMIT'}
