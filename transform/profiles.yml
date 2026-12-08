@@ -1,0 +1,10 @@
+# dbt connection settings. DuckDB is a single file, so "connecting" just
+# means pointing at that file. LEASELENS_DATA_DIR switches between real data
+# (../data, the default) and the fake sample (../data_sample).
+leaselens:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('LEASELENS_DATA_DIR', '../data') }}/warehouse.duckdb"
+      threads: 4

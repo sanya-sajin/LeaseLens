@@ -1,0 +1,11 @@
+# Versions tested together on 2026-12-07.
+duckdb==2.0.1
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
+pandas==3.0.5
+pyarrow==26.0.1
+streamlit==1.68.0
+rapidfuzz==3.14.7
+requests==2.34.2
+PyYAML==6.0.3
+pytest==9.1.1

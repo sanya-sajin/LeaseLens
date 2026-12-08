@@ -1,0 +1,23 @@
+# Runs on every push: builds the whole pipeline on the fake sample data and
+# runs every dbt data test and Python test. A green check on GitHub means
+# the project works from a clean machine, not just on your laptop.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Build sample data + dbt models + data tests
+        run: make sample
+      - name: Python tests
+        run: make test

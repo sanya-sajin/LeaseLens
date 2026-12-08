@@ -1,0 +1,27 @@
+version: 2
+
+# Raw files written by `python -m ingest`. Every column is text at this
+# stage; the staging models decide types. DuckDB reads the Parquet files
+# directly — there is no separate "load" step.
+sources:
+  - name: raw
+    config:
+      external_location: "read_parquet('{{ env_var('LEASELENS_DATA_DIR', '../data') }}/raw/{name}/*.parquet', union_by_name = true)"
+    tables:
+      - name: assessment
+        description: >
+          City of Boston property assessment, latest fiscal year. One row per
+          parcel (condo units are their own parcels). Source of owner name and
+          owner mailing address. Ownership is as of January 1 of the prior year.
+      - name: sam_addresses
+        description: >
+          Street Address Management (SAM): the city's official list of
+          addresses, each tied to a parcel. Used to resolve typed addresses.
+      - name: violations
+        description: >
+          Building and property violations issued by Inspectional Services
+          (ISD). Includes sanitary-code issues such as heat and pests.
+      - name: service_requests
+        description: >
+          311 service requests (all channels). Only housing-related request
+          types are kept downstream.

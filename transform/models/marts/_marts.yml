@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: mart_lots
+    description: >
+      One row per lot (building) with ownership, violation and 311 counts by
+      category, and issue_percentile (0 = cleanest, 1 = worst) among
+      residential buildings. "Recent" = last `recent_years` years.
+    columns:
+      - name: lot_id
+        data_tests: [unique, not_null]
+      - name: issue_percentile
+        data_tests:
+          - dbt_utils_free_between:
+              arguments:
+                low: 0
+                high: 1
+
+  - name: mart_owner_networks
+    description: One row per owner network (probable landlord) with portfolio stats.
+    columns:
+      - name: network_id
+        data_tests: [unique, not_null]
+
+  - name: mart_address_search
+    description: Searchable address list used by the app.
+    columns:
+      - name: lot_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mart_lots')
+                field: lot_id
+
+  - name: mart_events
+    description: Timeline of violations and 311 requests per building.
+    columns:
+      - name: source
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Violation, 311 request]
+
+  - name: mart_parcels
+    description: Parcel-level owners, for unit ownership and landlord portfolios.
+    columns:
+      - name: pid
+        data_tests: [unique, not_null]
+
+  - name: mart_data_freshness
+    description: Record counts, match rates and date ranges per source.

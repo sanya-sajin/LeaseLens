@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: int_address_index
+    description: Every known address (SAM + assessment) tied to a lot_id.
+    columns:
+      - name: lot_id
+        data_tests: [not_null]
+      - name: source
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [sam, assessment]
+
+  - name: int_address_keys
+    description: >
+      Address key -> lot lookup. n_lots > 1 marks an ambiguous key that
+      matching skips.
+    data_tests:
+      - dbt_utils_free_unique_combination:
+          arguments:
+            columns: [key_type, street_number, street_norm, zip5]
+
+  - name: int_violations_matched
+    description: Violations with the lot they belong to (or 'unmatched').
+    columns:
+      - name: case_no
+        data_tests: [not_null]
+      - name: match_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [sam_id, street+zip, street, unmatched]
+          - min_share_matching:
+              arguments:
+                value: unmatched
+                max_share: 0.20
+              config:
+                severity: warn
+
+  - name: int_service_requests_matched
+    description: Housing-related 311 requests with the lot they belong to.
+    columns:
+      - name: case_id
+        data_tests: [unique, not_null]
+      - name: match_method
+        data_tests:
+          - min_share_matching:
+              arguments:
+                value: unmatched
+                max_share: 0.20
+              config:
+                severity: warn
+
+  - name: int_owner_networks
+    description: >
+      One row per (non-condo-main) parcel with its owner key and the owner
+      network it belongs to. See the model file for the method.
+    config:
+      max_owners_per_mailing_address: "{{ var('max_owners_per_mailing_address') }}"
+    columns:
+      - name: pid
+        data_tests: [unique, not_null]
+      - name: network_id
+        data_tests: [not_null]
