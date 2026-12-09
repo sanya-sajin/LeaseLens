@@ -14,7 +14,7 @@ All of that is public, but it's spread across several city datasets that no rent
 ![Report for a building (synthetic sample data)](docs/img/report_sample.png)
 <sub>Screenshot from the synthetic development dataset. Addresses and owners are fake.</sub>
 
-> **Status (Dec 2026):** the pipeline and app run end to end and are tested on a synthetic dataset shaped like the city's files. I'm now running it on real data and validating address matching and owner linking. See the [roadmap](#roadmap).
+> **Status (Dec 2026):** the pipeline runs on **real** Boston data: 98.7% of code violations and 96.6% of housing 311 complaints are matched to a building. Next: a nightly pipeline and a public website (Next.js). See the [roadmap](#roadmap) and the [project guide](docs/guide.md).
 
 ---
 
@@ -44,7 +44,7 @@ flowchart LR
 | **Owner networks** | dbt Python model | Links owners through shared mailing addresses, grouped with union-find. Big management companies and law firms are excluded as links so unrelated landlords aren't merged. |
 | **App** | Streamlit | Address search with typo tolerance, building report, landlord lookup, shortlist. |
 
-More detail: [`docs/how_it_works.md`](docs/how_it_works.md) · design decisions: [`docs/decisions.md`](docs/decisions.md) · data sources and caveats: [`docs/data_sources.md`](docs/data_sources.md)
+Start here: [`docs/guide.md`](docs/guide.md) · more detail: [`docs/how_it_works.md`](docs/how_it_works.md) · design decisions: [`docs/decisions.md`](docs/decisions.md) · data sources and caveats: [`docs/data_sources.md`](docs/data_sources.md)
 
 ## Run it
 
@@ -72,11 +72,13 @@ make docs       # dbt's lineage graph of every model
 - [x] dbt pipeline: staging → address matching → owner networks → marts, with data tests
 - [x] App: address search, building report, tour questions, landlord lookup, shortlist
 - [x] CI: full pipeline and tests on every push
-- [ ] First real-data run: verify columns, tune address matching (target: 95%+ of records matched)
+- [x] First real-data run: verify columns, reach 95%+ of records matched to a building
 - [ ] Spot-check owner networks by hand against the state corporations registry
-- [ ] Find where Boston publishes 311 data from its new system (2025+)
-- [ ] Deploy to Streamlit Community Cloud
-- [ ] Shared shortlist backed by a Google Sheet, with commute times for each person
+- [x] 311 data for 2025+ (already published in the main dataset)
+- [ ] Nightly pipeline in GitHub Actions, publishing only when every data test passes
+- [ ] Public website: Next.js on Vercel, served from Postgres (Supabase)
+- [ ] Landlord pages and a shareable side-by-side Compare view
+- [ ] Commute times for each person
 - [ ] Model: predict which buildings will get new violations next year (validated on held-out years)
 - [ ] Write-up: who are Boston's landlords with the most violations?
 
