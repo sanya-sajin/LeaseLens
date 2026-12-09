@@ -209,6 +209,36 @@ def build(out: Path) -> None:
                 location_zipcode=zipc, latitude="42.33", longitude="-71.09", source="Constituent Call",
             ))
 
+    # Planted "side lot" (decision #10): SAM files an empty lot under the same
+    # address as the house next to it, so number + street + ZIP points to two
+    # lots. Only the house carries the address on its own tax record, so a
+    # complaint there should match the house via 'home_address'.
+    # Deterministic (no rng) so the rest of the sample data doesn't change.
+    house_gis, house_num, house_street, house_zip, house_hood = next(
+        (g, n, s, z, h) for g, n, s, z, h, _, _, _, q in lots if q == "normal")
+    side_gis = "0999999000"
+    assessment.append(dict(
+        gis_id=side_gis, st_num="", st_num2="", st_name=house_street, city="BOSTON",
+        zip_code=house_zip.lstrip("0"), yr_built="", yr_remodel="", num_bldgs="0",
+        pid=side_gis, cm_id="", unit_num="", lu="RL", lu_desc="RESIDENTIAL LAND",
+        _owner="SIDE LOT HOLDINGS LLC", mail_addressee="", mail_street_address="1 MAIN ST",
+        mail_city="BOSTON", mail_state="MA", mail_zip_code="02108", own_occ="N",
+        res_units="0", total_value="150000"))
+    sam.append(dict(sam_address_id=str(sam_counter), full_address=f"{house_num} {house_street.title()}",
+                    street_number=house_num, full_street_name=house_street.title(), unit="",
+                    zip_code=house_zip, mailing_neighborhood=house_hood, building_id=side_gis,
+                    parcel_id=side_gis))
+    sam_counter += 1
+    requests.append(dict(case_enquiry_id="101008888888", open_dt="2025-01-15 09:00:00", closed_dt="",
+                         case_status="Open", closure_reason="", case_title="Heat complaint",
+                         subject="Inspectional Services", reason="Housing", _type="Heat - Excessive  Insufficient",
+                         queue="ISD_Housing (INTERNAL)", department="ISD",
+                         location=f"{house_num} {house_street.title()}  Boston  MA  {house_zip}",
+                         neighborhood=house_hood, location_street_name=f"{house_num} {house_street.title()}",
+                         location_zipcode=house_zip, latitude="42.33", longitude="-71.09",
+                         source="Constituent Call"))
+    print(f"planted side lot {side_gis} sharing {house_num} {house_street} with house {house_gis}")
+
     # a few unmatched / messy records, like real data has
     requests.append(dict(case_enquiry_id="101009999999", open_dt="2024-03-01 10:00:00", closed_dt="",
                          case_status="Open", closure_reason="", case_title="Rodent activity",
