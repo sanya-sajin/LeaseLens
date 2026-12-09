@@ -6,6 +6,7 @@ import { SearchBox, buildingHref } from "@/components/search-box";
 import { SiteFooter, SiteHeader } from "@/components/brand";
 import { parseAddress } from "@/lib/address";
 import { searchAddresses } from "@/lib/queries";
+import { placeLine } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Search", robots: { index: false } };
 
@@ -73,10 +74,10 @@ async function Results({ searchParams }: Props) {
                       <span className="min-w-0">
                         <span className="block font-medium">
                           {h.address}
-                          {h.unit && <span className="text-muted-foreground"> · Unit {h.unit}</span>}
+                          {h.unit && <span className="text-muted-foreground">, unit {h.unit}</span>}
                         </span>
                         <span className="block text-sm text-muted-foreground">
-                          {[h.neighborhood, h.zip5, h.building_type].filter(Boolean).join(" · ")}
+                          {placeLine(h.neighborhood, h.zip5, h.building_type)}
                         </span>
                       </span>
                       {!h.exact && <span className="shrink-0 text-sm text-muted-foreground">Closest spelling</span>}

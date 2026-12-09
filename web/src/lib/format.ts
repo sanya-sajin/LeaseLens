@@ -18,3 +18,10 @@ export function monthYear(d: Date | string | null) {
   if (!d) return null;
   return new Date(d).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/New_York" });
 }
+
+/** "Fenway", "02115", "Three-family home" -> "Fenway 02115, three-family home" */
+export function placeLine(neighborhood: string | null, zip5: string | null, buildingType: string | null) {
+  const place = [neighborhood, zip5].filter(Boolean).join(" ");
+  const kind = buildingType ? buildingType.charAt(0).toLowerCase() + buildingType.slice(1) : null;
+  return [place, kind].filter(Boolean).join(", ");
+}

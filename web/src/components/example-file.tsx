@@ -22,7 +22,7 @@ export function ExampleFile() {
       aria-label="Example of a building report"
       className="rounded-2xl bg-card p-6 text-card-foreground ring-1 ring-black/10 sm:p-7 dark:ring-white/15"
     >
-      <p className="text-[13px] text-muted-foreground">Example · Three-family home · Built 1905</p>
+      <p className="text-[13px] text-muted-foreground">Dorchester, three-family home built in 1905</p>
       <p className="mt-1 font-heading text-[26px] font-bold leading-tight tracking-tight">12 Example St</p>
 
       <p className="mt-5 font-heading text-lg font-semibold leading-snug">14 issues reported in the last 3 years.</p>
@@ -63,6 +63,7 @@ export function ExampleFile() {
           <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-[2px] bg-foreground/[0.08]" />Heating season</span>
         </p>
       </div>
+      <figcaption className="mt-5 border-t pt-3 text-[13px] text-muted-foreground">An example report. The address and figures are made up.</figcaption>
     </figure>
   );
 }

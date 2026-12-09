@@ -12,7 +12,7 @@ async function Stats() {
   if (!stats) return null;
   return (
     <p className="mt-12 text-sm text-slate-muted tabular">
-      {fmt.format(stats.buildings)} buildings · {fmt.format(stats.records)} records · updated{" "}
+      {fmt.format(stats.buildings)} buildings and {fmt.format(stats.records)} records, last updated{" "}
       {new Date(stats.loadedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" })}
     </p>
   );
@@ -68,62 +68,48 @@ export default function Home() {
             by building, and writes down what they say.
           </p>
 
-          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-            <article className="rounded-xl border p-6">
-              <h3 className="text-lg font-semibold">Who really owns it</h3>
-              <p className="mt-1 text-[15px] text-muted-foreground">One landlord, many LLCs, linked.</p>
-              <div className="mt-6 space-y-3 text-[15px]">
-                <p>
-                  <b>Example Holdings LLC</b> is linked to <b>23 buildings</b> in Boston, under 6 company names.
-                </p>
-                <p className="text-muted-foreground">
-                  Their buildings have more recent issues than 81% of comparable ones.
-                </p>
-                <p className="text-[13px] text-muted-foreground">
-                  Private individuals are never named.
-                </p>
-              </div>
-            </article>
-
-            <article className="rounded-xl border p-6">
-              <h3 className="text-lg font-semibold">What&apos;s been reported</h3>
-              <p className="mt-1 text-[15px] text-muted-foreground">Violations and 311 complaints, by kind.</p>
-              <table className="mt-6 w-full text-[15px] tabular">
+          {/* A spec sheet: each part of a report gets a row, explanation left, specimen right. */}
+          <div className="mt-12 divide-y border-y">
+            <Row title="What's been reported" text="Code violations and 311 complaints from the last three years, sorted by kind, with every record one tap away.">
+              <table className="w-full max-w-[420px] text-[15px] tabular">
                 <thead className="text-left text-[13px] text-muted-foreground">
                   <tr>
-                    <th className="pb-2 font-medium">Last 3 years</th>
+                    <th className="pb-2 font-medium">Kind</th>
                     <th className="pb-2 text-right font-medium">Violations</th>
                     <th className="pb-2 text-right font-medium">Complaints</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {[["Heat", 2, 6], ["Pests", 0, 2], ["Mold & water", 0, 2], ["Fire safety", 0, 2]].map(([k, v, r]) => (
+                  {([["Heat", 2, 6], ["Pests", 0, 2], ["Mold & water", 0, 2]] as const).map(([k, v, r]) => (
                     <tr key={k} className="border-t">
-                      <td className="py-2.5">{k}</td>
-                      <td className="py-2.5 text-right">{v}</td>
-                      <td className="py-2.5 text-right">{r}</td>
+                      <td className="py-2">{k}</td>
+                      <td className="py-2 text-right">{v}</td>
+                      <td className="py-2 text-right">{r}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </article>
-
-            <article className="rounded-xl border p-6">
-              <h3 className="text-lg font-semibold">Questions for the tour</h3>
-              <p className="mt-1 text-[15px] text-muted-foreground">Written from the evidence, with the evidence.</p>
-              <ol className="mt-6 space-y-4 text-[15px]">
+            </Row>
+            <Row title="Who really owns it" text="Landlords often hold each building in its own LLC. Owners that share a tax-bill mailing address are linked, so you see the whole portfolio. Private individuals are never named.">
+              <p className="max-w-[46ch] text-[17px] leading-relaxed">
+                <b>Example Holdings LLC</b> is linked to 23 Boston buildings under 6 company names. Their buildings
+                have more recent issues than 81% of comparable ones.
+              </p>
+            </Row>
+            <Row title="Questions for the tour" text="Written from the evidence, so you know what to ask and why.">
+              <ol className="max-w-[52ch] list-decimal space-y-3 pl-5 text-[16px] marker:text-muted-foreground">
                 <li>
-                  <p className="font-medium">How is the unit heated, and what was fixed after the heat complaints?</p>
-                  <p className="text-[13px] text-muted-foreground">8 heat-related records, in 2 different winters.</p>
+                  How is the unit heated, and what was fixed after the heat complaints?
+                  <span className="block text-[13px] text-muted-foreground">8 heat-related records, in 2 different winters.</span>
                 </li>
                 <li>
-                  <p className="font-medium">Who manages the building day to day?</p>
-                  <p className="text-[13px] text-muted-foreground">The owner uses 4 different company names.</p>
+                  Who manages the building day to day?
+                  <span className="block text-[13px] text-muted-foreground">The owner uses 4 different company names.</span>
                 </li>
               </ol>
-            </article>
+            </Row>
           </div>
-          <p className="mt-4 text-[13px] text-muted-foreground">Example figures, for illustration.</p>
+          <p className="mt-3 text-[13px] text-muted-foreground">The names and figures above are made up.</p>
         </div>
       </section>
 
@@ -145,14 +131,14 @@ export default function Home() {
               See last night&apos;s build
             </a>
           </div>
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border">
+          <dl className="grid grid-cols-1 gap-x-10 gap-y-6 self-center sm:grid-cols-2">
             {[
               ["Property assessment", "who owns each parcel"],
               ["Street addresses", "the city's official list"],
               ["Code violations", "Inspectional Services"],
               ["311 requests", "heat, pests, mold, more"],
             ].map(([k, v]) => (
-              <div key={k} className="bg-background p-5">
+              <div key={k}>
                 <dt className="font-semibold">{k}</dt>
                 <dd className="text-[15px] text-muted-foreground">{v}</dd>
               </div>
@@ -162,5 +148,17 @@ export default function Home() {
       </section>
       <SiteFooter />
     </>
+  );
+}
+
+function Row({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 gap-5 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:gap-12">
+      <div>
+        <h3 className="text-xl font-semibold">{title}</h3>
+        <p className="mt-1.5 max-w-[42ch] text-[15px] text-muted-foreground">{text}</p>
+      </div>
+      <div className="md:pt-1">{children}</div>
+    </div>
   );
 }
