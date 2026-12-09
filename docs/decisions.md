@@ -39,3 +39,17 @@ Format: context → decision → trade-off.
 ### 8. Ranking by issues per unit (Dec 7, 2026)
 **Decision:** buildings are ranked by (recent violations + recent housing 311 requests) ÷ residential units, using a percentile among residential buildings only.
 **Trade-off:** simple and explainable, but 311 counts partly reflect how willing tenants are to complain, not just conditions. A model of future violations (roadmap) can test whether this measure actually predicts anything.
+
+### 9. Web architecture: Next.js on Vercel, served from Postgres (Dec 9, 2026)
+**Context:** the first real build works (98.7% of violations and 96.6% of housing 311 requests match a building). The goal now is a public site that looks polished, works well on a phone during a tour, and stays up to date without my laptop. Streamlit was the prototype; it can't look like more than a Streamlit app.
+**Decision:**
+- **Pipeline stays** DuckDB + dbt, and moves to a **nightly GitHub Action** (ingest → check → build → tests).
+- **Quality gate:** the final tables are copied to **Postgres on Supabase** only if every test passes, so a bad city file can't break the live site.
+- **Site:** Next.js + Tailwind + shadcn/ui in `web/`, deployed on **Vercel** (a preview link for every pull request, production from `main`).
+- **Search:** a search table built in dbt (address variants included) and queried with Postgres trigram matching. Address cleaning still has one home (decision #4).
+- **Shortlist:** a Compare page whose selection lives in the URL, so it can be shared in a group chat with no logins. This replaces the Google Sheet plan (decision #7).
+- **Listings:** the address is pulled from the pasted URL or text. No scraping listing sites.
+- Streamlit stays until the site does everything it does, then it's removed.
+
+**Rejected:** polished Streamlit (looks generic); DuckDB in the browser (large download on a phone); querying the DuckDB file from Vercel functions (native binaries, cold starts).
+**Trade-off:** two more services (Supabase, Vercel) and a second language (TypeScript). In return: a fast, shareable site, and a warehouse → serving-database split that mirrors how data teams ship data products. Supabase's free tier pauses after a week without activity; the nightly load keeps it awake.

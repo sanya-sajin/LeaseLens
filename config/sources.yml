@@ -21,7 +21,7 @@ sources:
       exclude_regex: 'key|code'        # skip the PDF data keys
       latest_n: 1                      # only the newest fiscal year
     expected_columns: [pid, cm_id, gis_id, st_num, st_name, unit_num, zip_code, lu, lu_desc,
-                       owner, mail_street_address, mail_city, mail_state, mail_zip_code,
+                       _owner, mail_street_address, mail_city, mail_state, mail_zip_code,
                        own_occ, res_units, total_value, yr_built, yr_remodel]
 
   sam_addresses:
@@ -30,7 +30,7 @@ sources:
       format: CSV
       latest_n: 1
     expected_columns: [sam_address_id, full_address, street_number, full_street_name, unit,
-                       zip_code, mailing_neighborhood, parcel]
+                       zip_code, mailing_neighborhood, parcel_id]
 
   violations:
     dataset: building-and-property-violations1
@@ -48,5 +48,5 @@ sources:
     # Boston moved to a new 311 system in 2025-26 and newer requests may be
     # published somewhere else. Put direct CSV links here once you find them.
     extra_urls: []
-    expected_columns: [case_enquiry_id, open_dt, closed_dt, case_status, case_title, type,
+    expected_columns: [case_enquiry_id, open_dt, closed_dt, case_status, case_title, _type,
                        location_street_name, location_zipcode, neighborhood]
