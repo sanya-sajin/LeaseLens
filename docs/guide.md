@@ -1,0 +1,165 @@
+# LeaseLens: start here
+
+This is the hub for everything about the project: what it is, how it fits together, every decision at a glance, what happened in each work session, and what you should be able to explain in an interview. It's updated at the end of every session (`/wrap-up`).
+
+**Which doc for what:**
+
+| Doc | Read it when you want to… |
+|---|---|
+| **`docs/guide.md`** (this file) | get the whole picture, review before an interview, see what happened when |
+| [`docs/how_it_works.md`](how_it_works.md) | follow one record from the city's website to the screen, file by file |
+| [`docs/decisions.md`](decisions.md) | know *why* something is the way it is (full reasoning and trade-offs) |
+| [`docs/data_sources.md`](data_sources.md) | know what each city dataset contains, its quirks, and its caveats |
+| [`CLAUDE.md`](../CLAUDE.md) | see the current status and roadmap (it's also what Claude reads at the start of each session) |
+
+---
+
+## 1. The pitch (say this out loud until it's easy)
+
+> Renters in Boston can't easily see a building's history. Code violations, 311 complaints and ownership records are all public, but they're spread across separate city datasets that don't share a clean key. LeaseLens joins them: you paste an address, and you get the building's violation and complaint record, ranked against similar buildings, plus who really owns it. Landlords often hide behind one LLC per building, so I link LLCs into owner networks through shared tax-bill mailing addresses. It runs as a nightly pipeline in Python, DuckDB and dbt, with data-quality tests that gate what reaches the website.
+
+The hard part, and the interesting part, is **joining data that wasn't designed to be joined**: messy typed-in addresses on one side, parcel IDs on the other. That's *entity resolution*, a core data engineering problem.
+
+---
+
+## 2. The system on one page
+
+**Today** (works on real data, runs on a laptop):
+
+```
+Analyze Boston (CKAN API)
+   │  python -m ingest            downloads 4 datasets, skips unchanged files, stores all-text Parquet
+   ▼
+data/raw/*.parquet
+   │  dbt build (DuckDB)          staging → address matching → owner networks → marts, + data tests
+   ▼
+data/warehouse.duckdb  ──export──▶  data/app.duckdb (39.6 MB)  ──▶  Streamlit prototype
+```
+
+**Target** (decision #9):
+
+```
+GitHub Actions, nightly:  ingest → check → dbt build + tests ──(only if every test passes)──▶ Postgres (Supabase)
+                                                                                                  │
+                                              Next.js site on Vercel (search, reports, landlords, compare)
+```
+
+| Layer | Tool | One-line job |
+|---|---|---|
+| Ingest | Python + CKAN API | Find the right files, download them, store them as Parquet |
+| Transform | dbt + DuckDB | Clean, match addresses to buildings, link owners, aggregate |
+| Quality | dbt tests + pytest + CI | Prove the data and code are right on every change |
+| Serving | Postgres on Supabase *(planned)* | Answer the website's many small queries fast |
+| Site | Next.js on Vercel *(planned)* | Search, building report, landlord page, compare |
+| Orchestration | GitHub Actions | CI on every push now; nightly pipeline *(planned)* |
+
+---
+
+## 3. Key numbers (real data)
+
+Update these whenever they change. Interviewers love specific numbers.
+
+| What | Value | As of |
+|---|---|---|
+| City datasets joined | 4 (property assessment, SAM addresses, violations, 311) | Dec 9, 2026 |
+| Parcels (FY2026 assessment) | 184,552 | Dec 9, 2026 |
+| Official addresses (SAM) | 399,239 | Dec 9, 2026 |
+| Violations | 17,529 (2009 to Dec 2026) | Dec 9, 2026 |
+| 311 requests downloaded / housing-related | ~1.36M / 246,535 (2022 to Nov 2026) | Dec 9, 2026 |
+| Violations matched to a building | **98.7%** (94.8% via the city's own address ID) | Dec 9, 2026 |
+| Housing 311 requests matched | **96.6%** | Dec 9, 2026 |
+| Full real build | 15 models + 22 data tests, ~55 s | Dec 9, 2026 |
+| App database | 39.6 MB | Dec 9, 2026 |
+
+---
+
+## 4. Decisions at a glance
+
+Full reasoning is in [`decisions.md`](decisions.md). Here's the one-liner for each:
+
+| # | Decision | Why, in one line |
+|---|---|---|
+| 1 | DuckDB + Parquet, not Postgres, for the pipeline | A few million rows, read-heavy, one developer: an in-process database is fast and free |
+| 2 | dbt for transformations | Dependency order, lineage and tests for free; the industry-standard workflow |
+| 3 | Raw layer is all text | Bad values become NULL in SQL instead of crashing the download; every cast is visible |
+| 4 | Address cleaning defined once, in SQL | If the pipeline and the app cleaned addresses differently, searches would silently miss |
+| 5 | The "lot" is the unit of a building | Condo units are separate parcels; renters care about the building |
+| 6 | Owner networks via shared mailing address, ignoring "hubs" | Links one landlord's LLCs; addresses with 60+ owners (law firms, banks) would merge strangers |
+| 7 | Shortlist in the session *(superseded by #9)* | Kept the first version simple |
+| 8 | Rank by issues per unit, as a percentile | Simple and explainable; a known bias is that 311 reflects willingness to complain |
+| 9 | Next.js on Vercel, served from Postgres, nightly pipeline with a quality gate | Polished, phone-friendly, always fresh; mirrors the warehouse → serving split real teams use |
+
+**Open decisions:**
+- Address on several lots: A (never guess), B (the lot whose own assessment address matches), or C (B, then the only residential lot)? Recommendation: B.
+- Owner names: show private individuals' names, or only companies and trusts?
+
+---
+
+## 5. Concepts you should be able to explain
+
+Each one points to where it lives in the code. Tick them off as you get comfortable.
+
+**Data engineering**
+- [ ] **ETL/ELT, and why we load raw first, then transform** (ELT): `ingest/`, then `transform/`
+- [ ] **Idempotence and change detection:** re-running ingest skips unchanged files (`data/raw/_manifest.json`)
+- [ ] **Parquet:** a columnar, compressed file format. Why it's ~5–10× smaller than CSV and fast to scan
+- [ ] **CKAN API:** how the downloader discovers files (`package_show`) instead of hard-coding URLs
+- [ ] **dbt models, `ref()`, `source()`, materializations (view vs. table):** `transform/models/`
+- [ ] **dbt tests** (generic and singular), and why a test is "a query that returns the bad rows"
+- [ ] **Staging → intermediate → marts layering:** one clear job per layer
+- [ ] **Schema drift:** what broke on the first real run and how `make check` catches it (see the build log for Dec 9)
+- [ ] **Data quality gate:** only publish when tests pass *(planned)*
+- [ ] **Serving layer:** why the website reads from Postgres, not the warehouse *(planned)*
+- [ ] **CI/CD:** GitHub Actions runs the whole pipeline on fake data for every push
+
+**Data science / algorithms**
+- [ ] **Entity resolution:** address → building, and owner → landlord network
+- [ ] **Normalization:** `norm_street()`, `norm_owner()` in `transform/macros/udfs.sql`
+- [ ] **Blocking keys and ambiguity:** why a key that points to 2+ lots is skipped
+- [ ] **Union-find (connected components):** `int_owner_networks.py`
+- [ ] **Hub removal / thresholds:** `max_owners_per_mailing_address`, and how you'd tune it
+- [ ] **Window functions:** `percent_rank()` for the building percentile
+- [ ] **Fuzzy matching:** trigram / edit distance for typos ("Hemmenway")
+- [ ] **Measurement bias:** why 311 counts aren't a pure measure of building condition
+
+---
+
+## 6. Build log
+
+Newest at the bottom. Each entry: what we did, what went wrong, what you learned.
+
+### Dec 7, 2026: initial build (synthetic data)
+- Built the whole pipeline, app and docs against a **fake dataset** shaped like the city's files, so everything could be tested before touching real data.
+- CI runs the full pipeline and tests on every push.
+
+### Dec 9, 2026: first real run, and the plan for the website
+**Did:**
+- Downloaded the real data and ran `make check`, which found **4 mismatches** between the documented and live files:
+  1. Property assessment never downloaded. The portal's API left the file `name` empty and kept the title in `name_translated`, so our "FY####" filter matched nothing. Fix: fall back to that field (`resource_name()` in `ingest/__main__.py`).
+  2. & 3. `type` → `_type` and `owner` → `_owner`. DuckDB's `normalize_names` option prefixes SQL reserved words with an underscore.
+  4. `parcel` → `parcel_id` in the address file.
+- Ran `make build` on real data: 38/38 pass, and match rates already beat the 95% target (violations 98.7%, housing 311 96.6%).
+- Diagnosed the remaining unmatched 311 requests. Most (6,555) are addresses that sit on two lots in the same zip, e.g. a house and the empty lot next to it. Measured three tie-break rules (decision pending).
+- Found that 2025 and 2026 311 data is already in the main dataset, so roadmap task 3 needs no new source.
+- Stepped back and designed the product: **decision #9** (Next.js + Supabase + Vercel, nightly pipeline with a quality gate).
+- Set up GitHub tooling (`gh`) and opened the first pull request ([#1](https://github.com/sanya-sajin/LeaseLens/pull/1)).
+
+**Lessons:**
+- **Documentation lies; data doesn't.** Column names written from docs were wrong in 4 places. Having `expected_columns` plus a `make check` step turned silent breakage into a clear list.
+- **Measure before you tune.** Before changing the matching, we broke the failures down by cause and counted how many each fix would rescue.
+- **Keep the fake data shaped like the real data.** The sample generator had to get the same column renames, or CI would test the wrong thing.
+
+---
+
+## 7. Interview prep
+
+Questions you should be able to answer from this project. Draft your own answer, then check it against the docs.
+
+1. Walk me through the architecture. Why DuckDB *and* Postgres?
+2. How do you match a typed address to a building? What's your match rate, and how do you know the matches are right?
+3. What happens when the city changes a file's columns? *(the Dec 9 story)*
+4. How do you link LLCs to the same landlord? What are the failure modes? *(false merges through hubs; misses when a landlord uses different addresses)*
+5. How do you test data, as opposed to code?
+6. How would you know if tomorrow's data is bad before users see it? *(quality gate)*
+7. Your ranking uses 311 complaints. What's the bias, and how would you check whether the score means anything? *(violation-prediction model)*
+8. What would you do differently at 100× the data?

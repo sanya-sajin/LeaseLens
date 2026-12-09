@@ -7,6 +7,7 @@
 - **I'm learning.** Explain *why* before big changes. Prefer small, readable steps over clever ones. When you introduce a new concept (a window function, a dbt feature, an algorithm), add a one-line explanation in a comment or tell me.
 - **I make the decisions.** For anything that changes data semantics (matching rules, thresholds, scoring), propose options with trade-offs and wait for me to choose. Log the decision in `docs/decisions.md`.
 - Keep `docs/how_it_works.md` accurate when the architecture changes.
+- `docs/guide.md` is my learning hub: keep its build log, key numbers, decisions table and concepts list current (done in `/wrap-up`).
 - Never commit data files, `data/`, `data_sample/`, or secrets.
 
 ## Stack
@@ -29,7 +30,7 @@ leaselens/                      Python used by the app: address parsing, search,
 app/streamlit_app.py      the app
 scripts/                  sample-data generator, app-db export
 tests/                    pytest (unit + end-to-end on sample data)
-docs/                     how_it_works.md, decisions.md, data_sources.md
+docs/                     guide.md (start here), how_it_works.md, decisions.md, data_sources.md
 ```
 
 ## Commands
