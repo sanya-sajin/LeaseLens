@@ -35,5 +35,7 @@ jobs:
         run: make sample
       - name: Publish sample data to Postgres
         run: python scripts/load_serving_db.py --data-dir data_sample --min-lots 1
+      - name: Build the status page from sample data
+        run: python scripts/build_site.py --data-dir data_sample
       - name: Python tests (pipeline + serving database)
         run: make test
