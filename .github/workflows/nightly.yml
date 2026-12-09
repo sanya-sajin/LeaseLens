@@ -1,0 +1,62 @@
+# The real pipeline, every night: download the city's data, build and test it,
+# and publish to the website's database ONLY if every check passed.
+#
+# Each step runs only if the one before it succeeded, so a bad city file
+# (renamed columns, a broken download, a drop in the match rate) stops the
+# run before `publish`, and the site keeps serving yesterday's data.
+# GitHub emails me when a run fails.
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 9 * * *"   # 09:00 UTC = 4-5 am in Boston
+  workflow_dispatch:      # "Run workflow" button on GitHub, for a manual refresh
+
+concurrency:
+  group: nightly          # never two loads at once
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Download city data (CKAN API)
+        run: make ingest
+      - name: Check columns against what the models expect
+        run: make check
+      - name: Build models + run data tests (the quality gate)
+        run: make build
+      - name: Export app tables
+        run: make export
+
+      - name: Publish to Supabase (only reached if everything above passed)
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: make publish
+
+      - name: Write run summary
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import duckdb, pathlib
+          db = pathlib.Path("data/warehouse.duckdb")
+          print("## LeaseLens nightly refresh\n")
+          if not db.exists():
+              print("Build did not produce a warehouse; nothing was published.")
+          else:
+              con = duckdb.connect(str(db), read_only=True)
+              print("| Source | Records | Matched to a building | Latest record |")
+              print("|---|---|---|---|")
+              for source, n, share, latest in con.execute(
+                  "select source, records, matched_share, latest from mart_data_freshness"
+              ).fetchall():
+                  print(f"| {source} | {n:,} | {share:.1%} | {latest:%Y-%m-%d} |")
+          EOF
