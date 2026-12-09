@@ -84,9 +84,9 @@ Fonts are self-hosted through `next/font`, so there's no layout shift and no thi
 
 ## 7. Review log
 
-**Dec 9, 2026: checked against the `frontend-design` skill.** The skill lists habits that make a page look generated. Three of them had crept in, and were fixed:
+**Dec 9, 2026: checked against a list of common template habits** (the things that make a page look generic). Three of them had crept in, and were fixed:
 - **"A · B · C" strings** for facts ("Fenway · 02115 · Three-family home"). Now written as plain phrases: "Fenway 02115, three-family home"; "Dorchester, three-family home built in 1905".
 - **An arrow (→) on the button.** Removed: "Look it up" already says what happens.
 - **A row of identical bordered cards** on the home page. Replaced by a spec sheet: one row per part of a report, the explanation on the left and an example on the right, separated by rules. The four data sources are a plain list instead of boxed tiles.
 
-Already in line with the skill: subject-specific colors (Boston slate and brick), no all-caps labels, no accented word in a headline, no decorative motion, two clearly different typefaces, and copy written from the renter's side.
+Already fine: subject-specific colors (Boston slate and brick), no all-caps labels, no accented word in a headline, no decorative motion, two clearly different typefaces, and copy written from the renter's side.
