@@ -69,8 +69,8 @@ def test_side_lot_resolved_by_home_address(con):
     ).fetchone()
     assert method == "home_address"
     assert lot_id != "0999999000"  # not the side lot
-    land_use = con.execute("select land_use_desc from mart_lots where lot_id = ?", [lot_id]).fetchone()[0]
-    assert land_use == "RESIDENTIAL"
+    building_type = con.execute("select building_type from mart_lots where lot_id = ?", [lot_id]).fetchone()[0]
+    assert building_type is not None  # a ranked home, not land
 
 
 def test_owner_display_rule(con):
@@ -108,3 +108,15 @@ def test_no_individual_named_in_app_tables(con):
         assert person not in shown, person
     assert "Individual owner" in shown
     assert "CALUMET STREET REALTY TRUST" in shown  # the planted landlord stays visible
+
+
+def test_every_home_is_ranked_against_its_type(con):
+    # Decision #12: buildings are ranked within their own type, so a home with
+    # no unit count still gets a percentile.
+    unranked = con.execute("""
+        select count(*) from mart_lots
+        where building_type is not null and peer_group_size >= 10 and issue_percentile is null
+    """).fetchone()[0]
+    assert unranked == 0
+    types = {r[0] for r in con.execute("select distinct building_type from mart_lots").fetchall()}
+    assert {"Three-family home", "Condo building"} <= types

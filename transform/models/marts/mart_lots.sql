@@ -117,21 +117,45 @@ joined as (
         coalesce(r.winters_with_heat_complaints, 0)                 as winters_with_heat_complaints,
         v.last_violation_at,
         r.last_request_at,
-        (coalesce(v.violations_recent, 0) + coalesce(r.requests_recent, 0))
-            * 1.0 / greatest(coalesce(l.res_units, 1), 1)            as recent_issues_per_unit
+        case when l.is_condo then 'Condo building'
+            {%- for land_use, building_type in var('building_types').items() %}
+             when l.land_use_desc = '{{ land_use }}' then '{{ building_type }}'
+            {%- endfor %}
+        end                                                         as building_type,
+        coalesce(v.violations_recent, 0) + coalesce(r.requests_recent, 0)
+                                                                    as recent_issues,
+        -- only condo buildings have a real unit count (see decision #12)
+        case when l.res_units > 0 then
+            (coalesce(v.violations_recent, 0) + coalesce(r.requests_recent, 0)) * 1.0 / l.res_units
+        end                                                         as recent_issues_per_unit
     from lots l
     left join neighborhoods nb using (lot_id)
     left join ownership o using (lot_id)
     left join condo_concentration cc using (lot_id)
     left join violations v using (lot_id)
     left join requests r using (lot_id)
+),
+
+peers as (
+    select
+        *,
+        -- how many buildings of the same type there are to compare with
+        -- (a window function: counts rows per type without collapsing them)
+        case when building_type is not null then
+            count(*) over (partition by building_type)
+        end                                                         as peer_group_size
+    from joined
 )
 
 select
     *,
-    -- 0 = cleanest residential building in the city, 1 = worst.
-    -- Only residential lots are ranked, so offices don't skew the scale.
-    case when res_units > 0 then
-        percent_rank() over (partition by res_units > 0 order by recent_issues_per_unit)
+    -- Decision #12: rank each building against buildings of the SAME type.
+    -- 0 = fewest recent issues among its peers, 1 = most. Condo buildings
+    -- have real unit counts, so they're compared per unit; other types per building.
+    case when peer_group_size >= {{ var('min_peer_group') }} then
+        percent_rank() over (
+            partition by building_type
+            order by case when building_type = 'Condo building'
+                          then recent_issues_per_unit else recent_issues end)
     end                                                             as issue_percentile
-from joined
+from peers

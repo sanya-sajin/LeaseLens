@@ -99,8 +99,8 @@ def tour_questions(lot: dict, landlord: dict | None = None, recent_years: int = 
             qs.append(Question(
                 "Landlord",
                 "How are repairs requested and how fast are they handled? Ask current tenants if you can.",
-                f"By issues per unit, this owner's {n_bld} buildings rank among the worst "
-                f"{max(1, round((1 - pct) * 100))}% of Boston landlords.",
+                f"This owner's {n_bld} buildings typically have more recent issues than "
+                f"{round(pct * 100)}% of comparable Boston buildings.",
                 3,
             ))
         if int(landlord.get("n_owner_names") or 0) > 1:
