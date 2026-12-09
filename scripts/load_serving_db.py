@@ -130,7 +130,7 @@ def create_table(cur: psycopg.Cursor, duck: duckdb.DuckDBPyConnection, source: s
 def copy_rows(cur: psycopg.Cursor, duck: duckdb.DuckDBPyConnection, source: str, spec: dict,
               cols: list[str], workdir: Path) -> int:
     """Stream one table: DuckDB writes a CSV, Postgres COPY reads it (much faster than INSERTs)."""
-    types = dict(duck.execute(f"select column_name, data_type from (describe {source})").fetchall())
+    types = {name: dtype for name, dtype, *_ in duck.execute(f"describe {source}").fetchall()}
     select_list = ", ".join(f'"{c}"::bigint as "{c}"' if types[c] == "HUGEINT" else f'"{c}"' for c in cols)
     csv = workdir / f"{spec['name']}.csv"
     # \N marks NULL in both tools, so empty strings stay empty strings.
