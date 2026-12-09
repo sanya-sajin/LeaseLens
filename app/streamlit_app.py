@@ -155,10 +155,16 @@ def show_report(lot_id: str, unit_pid: str | None) -> None:
                 if landlord.get("landlord_issue_percentile") is not None and not pd.isna(landlord["landlord_issue_percentile"]):
                     st.markdown(f"Issues per unit: **{pct_text(landlord['landlord_issue_percentile'])}** "
                                 f"of Boston landlords ({landlord['issues_per_10_units']:.1f} per 10 units)")
-                if int(landlord["n_owner_names"]) > 1:
+                # Decision #11: only public (company/institution) names are listed;
+                # private individuals appear as a count.
+                names = landlord.get("owner_names")
+                n_people = int(landlord.get("n_individual_names") or 0)
+                if int(landlord["n_owner_names"]) > 1 and isinstance(names, str):
                     with st.expander("Names this owner uses"):
-                        st.write(landlord["owner_names"].replace(" | ", "  \n"))
-                        if landlord.get("shared_mailing_addresses"):
+                        st.write(names.replace(" | ", "  \n"))
+                        if n_people:
+                            st.caption(f"Plus {n_people} individual owner name(s), not shown.")
+                        if isinstance(landlord.get("shared_mailing_addresses"), str):
                             st.caption(f"Linked by shared tax-bill mailing address: {landlord['shared_mailing_addresses']}")
                 port = q("""select l.address, l.neighborhood, l.res_units, l.violations_open, l.violations_recent,
                                    l.requests_recent, l.issue_percentile

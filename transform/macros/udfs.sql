@@ -9,6 +9,8 @@
     zip5(s)               "2115" / "02115-1234" -> "02115"
     norm_owner(s)         owner name with LLC/TRUST/etc. removed
     is_entity(s)          true if owner looks like a company/trust, not a person
+    is_public_owner(s)    true if the owner's NAME may be shown (decision #11)
+    display_owner(s)      the name if public, else 'Individual owner'
     categorize(s)         complaint text -> category (see vars.categories)
     title_case(s)         "HEMENWAY ST" -> "Hemenway St"
 
@@ -18,6 +20,8 @@
   {%- set suffixes = var('street_suffixes') -%}
   {%- set noise = var('owner_name_noise') -%}
   {%- set markers = var('entity_markers') -%}
+  {%- set public = var('public_owner_markers') -%}
+  {%- set personal = var('personal_trust_markers') -%}
 
   create or replace macro norm_text(s) as
     nullif(trim(regexp_replace(regexp_replace(upper(coalesce(s, '')), '[^A-Z0-9 ]', ' ', 'g'), '\s+', ' ', 'g')), '');
@@ -52,6 +56,15 @@
 
   create or replace macro is_entity(s) as
     regexp_matches(' ' || coalesce(norm_text(s), '') || ' ', ' ({{ markers | join("|") }}) ');
+
+  -- Decision #11: show companies, business trusts and institutions by name,
+  -- never private individuals (including personal/family trusts).
+  create or replace macro is_public_owner(s) as
+    regexp_matches(' ' || coalesce(norm_text(s), '') || ' ', ' ({{ public | join("|") }}) ')
+    and not regexp_matches(' ' || coalesce(norm_text(s), '') || ' ', ' ({{ personal | join("|") }}) ');
+
+  create or replace macro display_owner(s) as
+    case when s is null then null when is_public_owner(s) then s else 'Individual owner' end;
 
   create or replace macro categorize(s) as
     case
