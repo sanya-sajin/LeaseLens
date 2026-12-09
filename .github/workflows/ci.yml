@@ -1,6 +1,7 @@
-# Runs on every push: builds the whole pipeline on the fake sample data and
-# runs every dbt data test and Python test. A green check on GitHub means
-# the project works from a clean machine, not just on your laptop.
+# Runs on every push: builds the whole pipeline on the fake sample data,
+# publishes it to a throwaway Postgres (the same way the real site gets its
+# data), and runs every dbt data test and Python test. A green check on GitHub
+# means the project works from a clean machine, not just on my laptop.
 name: ci
 
 on:
@@ -10,6 +11,19 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # A real Postgres that lives only for this job, so the publish step and
+    # the serving-database tests run against the same kind of database as
+    # production (Supabase runs Postgres 17).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,5 +33,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Build sample data + dbt models + data tests
         run: make sample
-      - name: Python tests
+      - name: Publish sample data to Postgres
+        run: python scripts/load_serving_db.py --data-dir data_sample --min-lots 1
+      - name: Python tests (pipeline + serving database)
         run: make test
