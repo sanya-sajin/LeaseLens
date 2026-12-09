@@ -1,6 +1,17 @@
 # LeaseLens 🏠
 
+[![ci](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml/badge.svg)](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml)
+
 **A background check for Boston apartments, built from the city's public records.**
+
+`Python` · `DuckDB` · `dbt` · `SQL` · `pytest` · `GitHub Actions` · *coming next:* `Postgres (Supabase)` · `Next.js` · `Vercel`
+
+### Highlights (on real City of Boston data, Dec 2026)
+- **ELT pipeline over 4 open datasets:** 184K parcels, 399K official addresses, 17.5K code violations, 1.36M 311 requests (2022–2026), pulled from the city's CKAN API with change detection and stored as Parquet.
+- **Entity resolution, measured:** typed-in addresses are matched to buildings for **98.7% of violations** and **96.6% of housing 311 complaints**. Every record keeps *how* it was matched, so the rate is tested and tracked.
+- **LLC owner networks:** owners are linked through shared tax-bill mailing addresses using union-find, with "hub" addresses (law firms, banks) excluded to avoid false merges.
+- **Data quality as code:** dbt data tests, a column-drift check that caught 4 schema mismatches on the first real run, and CI that rebuilds the whole pipeline on every push.
+- **Documented decisions:** every design choice and trade-off is logged in [`docs/decisions.md`](docs/decisions.md); the build log is in [`docs/guide.md`](docs/guide.md).
 
 My friends and I are looking for our first apartment for this spring on a tight budget. On tours I kept wondering about what I couldn't see. Does the heat actually work in January? Has the city cited this building? Who really owns it, and how do their other buildings look?
 
