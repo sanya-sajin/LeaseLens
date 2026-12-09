@@ -53,3 +53,24 @@ def test_building_lookup_uses_index(cur):
     cur.execute("explain select * from app.lots where lot_id = %s", [lot_id])
     plan = " ".join(r[0] for r in cur.fetchall())
     assert "Index" in plan
+
+
+def test_web_reader_reads_but_cannot_write():
+    # The website's login (sql/web_reader.sql). CI creates it with a known
+    # password; elsewhere this test is skipped.
+    password = os.environ.get("WEB_READER_PASSWORD")
+    if not password:
+        pytest.skip("WEB_READER_PASSWORD not set")
+    with psycopg.connect(URL, user="web_reader", password=password) as conn:
+        cur = conn.cursor()
+        cur.execute("select count(*) from lots")  # search_path finds schema app
+        assert cur.fetchone()[0] > 0
+        cur.execute("select count(*) from meta.load_runs")
+        cur.execute("select similarity('HEMENWAY ST', 'HEMMENWAY ST')")  # pg_trgm reachable
+        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+            cur.execute("delete from lots")
+        conn.rollback()
+        cur.execute("set default_transaction_read_only = off")  # even if it turns read-only off...
+        conn.commit()  # (the setting applies from the next transaction)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            cur.execute("delete from lots")  # ...it has no write privilege

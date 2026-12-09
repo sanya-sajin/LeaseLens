@@ -77,6 +77,7 @@ The tables the app reads:
 - `meta.load_runs` keeps one row per load: when, which commit, row counts, seconds.
 - `make site` turns the run's numbers into `stats.json` for the static page in `pages/`, next to dbt's generated docs, and GitHub Pages serves them.
 - The connection string is a GitHub secret (`SUPABASE_DB_URL`). Locally it goes in `.env`, which git ignores.
+- The website logs in as **`web_reader`** (`sql/web_reader.sql`, run once by hand): read-only, can see only `app` and `meta`, 5-second query limit, at most 20 connections. Because each load creates brand-new tables, the load script re-grants read access inside the same swap transaction.
 
 ## 8. Testing at three levels
 1. **Data tests** (dbt): rules about the data itself.
