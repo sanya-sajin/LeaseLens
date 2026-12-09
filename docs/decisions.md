@@ -53,3 +53,10 @@ Format: context → decision → trade-off.
 
 **Rejected:** polished Streamlit (looks generic); DuckDB in the browser (large download on a phone); querying the DuckDB file from Vercel functions (native binaries, cold starts).
 **Trade-off:** two more services (Supabase, Vercel) and a second language (TypeScript). In return: a fast, shareable site, and a warehouse → serving-database split that mirrors how data teams ship data products. Supabase's free tier pauses after a week without activity; the nightly load keeps it awake.
+
+### 10. Ambiguous addresses: break ties with the lot's own tax record (Dec 9, 2026)
+**Context:** after the first real build, 6,555 housing 311 requests had an address that SAM ties to two or more lots in the same ZIP. Typically it's a building plus a side lot (empty land, parking, MBTA land) that the city files under the same address. Matching skipped them all. Options measured on real data: **A** never guess (0 rescued); **B** pick the lot whose *own* assessment record carries this exact address, if exactly one does (3,395); **C** B, then the only residential lot (4,144).
+**Decision:** B. `int_address_keys.home_lot_id` holds the tie-break, and the matcher records it as `match_method = 'home_address'`.
+**Why:** the tie-break uses the city's own record of which lot an address belongs to, so it's low-risk and easy to defend. C's extra 749 records come with a real chance of pinning a complaint about an empty lot on the house next door.
+**Result:** housing 311 matched 96.6% → 98.0%; violations 98.7% → 98.9%. A singular test (`assert_home_address_matches_are_home`) checks that every such match really lands on a lot carrying that address, and the sample data plants a house + side lot to test it end to end.
+**Trade-off:** about 2,500 ambiguous records stay unmatched (both or neither lot carries the address). Revisit with C, or with coordinates, if needed.
