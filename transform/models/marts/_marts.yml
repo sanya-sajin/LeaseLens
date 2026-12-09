@@ -21,6 +21,14 @@ models:
     columns:
       - name: network_id
         data_tests: [unique, not_null]
+      - name: network_name
+        description: Most common public owner name in the network, or 'Individual owner' (decision #11).
+      - name: owner_names
+        description: Up to 25 public owner names in the network, ' | '-separated. Individuals are never listed.
+      - name: n_individual_names
+        description: How many distinct private-individual names the network links (shown as a count only).
+      - name: shared_mailing_addresses
+        description: Mailing addresses that link the network; only for networks that include a company or institution.
 
   - name: mart_address_search
     description: Searchable address list used by the app.
@@ -47,6 +55,10 @@ models:
     columns:
       - name: pid
         data_tests: [unique, not_null]
+      - name: owner_name
+        description: Owner name if a company, business trust or institution; otherwise 'Individual owner' (decision #11).
+      - name: owner_name_shown
+        description: True when owner_name is the real name.
 
   - name: mart_data_freshness
     description: Record counts, match rates and date ranges per source.

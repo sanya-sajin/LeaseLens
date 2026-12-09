@@ -42,7 +42,7 @@ ownership as (
     select
         n.lot_id,
         arg_max(n.network_id, coalesce(p.res_units, 0))             as network_id,
-        arg_max(n.owner_name, coalesce(p.res_units, 0))             as owner_name,
+        display_owner(arg_max(n.owner_name, coalesce(p.res_units, 0))) as owner_name,  -- decision #11
         bool_or(p.owner_occupied)                                   as any_owner_occupied
     from {{ ref('int_owner_networks') }} n
     join parcels p using (pid)

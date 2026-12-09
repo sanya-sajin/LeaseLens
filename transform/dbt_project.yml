@@ -72,6 +72,18 @@ vars:
                    REALTY, PROPERTIES, HOLDINGS, MANAGEMENT, MGMT, ASSOCIATES, PARTNERS,
                    GROUP, INVESTMENTS, CAPITAL, VENTURES, DEVELOPMENT, NOMINEE]
 
+  # Decision #11: which owner NAMES are shown. Only companies, business
+  # trusts and institutions; everyone else becomes "Individual owner".
+  # A name is shown if it contains a public-owner word and no personal-trust word.
+  public_owner_markers: [LLC, L L C, INC, CORP, CORPORATION, COMPANY, LP, LLP, LTD, LIMITED,
+                         REALTY, RLTY, NOMINEE, CONDOMINIUM, CONDO, PROPERTIES, HOLDINGS,
+                         MANAGEMENT, MGMT, ASSOCIATES, PARTNERS, GROUP, INVESTMENTS, CAPITAL,
+                         VENTURES, DEVELOPMENT, APARTMENTS, BANK, FUND, FOUNDATION, ASSOCIATION,
+                         ASSN, SOCIETY, CHURCH, ARCH, HOSPITAL, UNIVERSITY, COLLEGE, AUTHORITY,
+                         AUTH, CITY OF, COMMONWEALTH, COMMWLTH, UNITED STATES, DEPT, HOUSING]
+  # Personal and family trusts carry a person's name ("ANN SMITH REVOCABLE TRUST").
+  personal_trust_markers: [REVOCABLE, REV, IRREVOCABLE, IRREV, LIVING, LIV, FAMILY, FAM]
+
   # Complaint/violation text -> category. First matching rule wins, so put
   # specific rules above general ones. Patterns are case-insensitive regexes
   # matched against the violation description or the 311 case type/title.

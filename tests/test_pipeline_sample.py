@@ -71,3 +71,40 @@ def test_side_lot_resolved_by_home_address(con):
     assert lot_id != "0999999000"  # not the side lot
     land_use = con.execute("select land_use_desc from mart_lots where lot_id = ?", [lot_id]).fetchone()[0]
     assert land_use == "RESIDENTIAL"
+
+
+def test_owner_display_rule(con):
+    # Decision #11: companies, business trusts and institutions are named;
+    # people and personal/family trusts are not.
+    names = {
+        "SUNRISE HOLDINGS LLC": True,
+        "CALUMET STREET REALTY TRUST": True,
+        "TRUSTEES OF BOSTON COLLEGE": True,
+        "BOSTON HOUSING AUTHORITY": True,
+        "OBRIEN KATHLEEN M": False,
+        "ANN MARIE FOSS REVOCABLE TRUST": False,
+        "MURRAY FAMILY REALTY TRUST": False,
+        "ROBERT RUGO 1995 TRUST": False,
+    }
+    for name, shown in names.items():
+        got = con.execute("select display_owner(?)", [name]).fetchone()[0]
+        assert (got == name) is shown, name
+
+
+def test_no_individual_named_in_app_tables(con):
+    # The sample data's private owners must not appear in any table the app reads.
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "make_sample_data", Path(__file__).parent.parent / "scripts" / "make_sample_data.py")
+    sample = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sample)
+    shown = " ".join(str(r[0]) for r in con.execute("""
+        select owner_name from mart_parcels union all select owner_name from mart_lots
+        union all select network_name from mart_owner_networks
+        union all select owner_names from mart_owner_networks
+    """).fetchall())
+    for person in sample.INDIVIDUALS:
+        assert person not in shown, person
+    assert "Individual owner" in shown
+    assert "CALUMET STREET REALTY TRUST" in shown  # the planted landlord stays visible

@@ -88,9 +88,10 @@ Full reasoning is in [`decisions.md`](decisions.md). Here's the one-liner for ea
 | 8 | Rank by issues per unit, as a percentile | Simple and explainable; a known bias is that 311 reflects willingness to complain |
 | 9 | Next.js on Vercel, served from Postgres, nightly pipeline with a quality gate | Polished, phone-friendly, always fresh; mirrors the warehouse → serving split real teams use |
 | 10 | Ambiguous address → pick the lot whose own tax record has that address | Uses the city's own records to break ties; +3,395 complaints matched, low risk |
+| 11 | Name only companies, business trusts and institutions; others are "Individual owner" | Privacy by design: private names never reach the serving database, but owners' track records still show |
 
 **Open decisions:**
-- Owner names: show private individuals' names, or only companies and trusts?
+- Unit counts for non-condo buildings are missing in the FY2026 assessment file, so the per-unit ranking (#8) only covers condos. How to estimate units (see build log, Dec 9).
 
 ---
 
