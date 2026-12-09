@@ -8,6 +8,6 @@ select
     nullif(trim(unit), '')                      as unit,
     zip5(zip_code)                              as zip5,
     nullif(trim(mailing_neighborhood), '')      as neighborhood,
-    lpad(nullif(trim(parcel), ''), 10, '0')     as parcel_id
+    lpad(nullif(trim(parcel_id), ''), 10, '0')  as parcel_id
 from {{ source('raw', 'sam_addresses') }}
 where nullif(trim(sam_address_id), '') is not null

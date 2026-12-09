@@ -44,7 +44,22 @@ def list_resources(portal: str, dataset: str) -> list[dict]:
     body = r.json()
     if not body.get("success"):
         raise RuntimeError(f"CKAN said no for {dataset}: {body.get('error')}")
-    return body["result"]["resources"]
+    resources = body["result"]["resources"]
+    for res in resources:
+        res["name"] = resource_name(res)
+    return resources
+
+
+def resource_name(res: dict) -> str:
+    # Some datasets (e.g. property-assessment) leave `name` empty and keep the
+    # title in `name_translated` (CKAN's multilingual field), e.g. {"en": "Property Assessment FY2026"}.
+    # Fall back to that, then to the file name from the URL, so every resource has a usable name.
+    if res.get("name"):
+        return res["name"]
+    translated = res.get("name_translated") or {}
+    if isinstance(translated, dict) and translated.get("en"):
+        return translated["en"]
+    return Path(res.get("url") or "").stem or res.get("id", "")
 
 
 def pick_resources(resources: list[dict], rules: dict) -> list[dict]:

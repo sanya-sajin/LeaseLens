@@ -9,9 +9,9 @@ with typed as (
         try_cast(nullif(trim(open_dt), '') as timestamp)            as opened_at,
         try_cast(nullif(trim(closed_dt), '') as timestamp)          as closed_at,
         title_case(trim(case_status))                                  as status,
-        coalesce(nullif(trim(type), ''), nullif(trim(case_title), '')) as request_type,
+        coalesce(nullif(trim(_type), ''), nullif(trim(case_title), '')) as request_type,
         nullif(trim(case_title), '')                                as title,
-        categorize(concat_ws(' ', type, case_title))                as category,
+        categorize(concat_ws(' ', _type, case_title))               as category,
         trim(location_street_name)                                  as raw_street,
         zip5(location_zipcode)                                      as zip5,
         nullif(trim(neighborhood), '')                              as neighborhood
