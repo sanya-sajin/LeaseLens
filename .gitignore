@@ -20,6 +20,9 @@ venv/
 .vscode/
 .idea/
 
-# secrets (Google Sheets key, etc.)
+# secrets (database URL, keys)
+.env
+.env.*
+!.env.example
 .streamlit/secrets.toml
 *.json.key

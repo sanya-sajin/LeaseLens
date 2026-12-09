@@ -3,7 +3,7 @@
 
 PY ?= python
 
-.PHONY: help setup sample ingest list check build test app export all clean docs
+.PHONY: help setup sample ingest list check build test app export publish all clean docs
 
 help:            ## show this list
 	@grep -E '^[a-z]+:.*##' Makefile | sed 's/:.*## /\t/'
@@ -31,7 +31,10 @@ build:           ## run all dbt models + data tests on the real data
 export:          ## copy the app tables into the small data/app.duckdb
 	$(PY) scripts/export_app_db.py --data-dir data
 
-all: ingest check build export   ## full real-data pipeline
+publish:         ## copy the app tables into Postgres (needs DATABASE_URL; see .env.example)
+	$(PY) scripts/load_serving_db.py --data-dir data
+
+all: ingest check build export   ## full real-data pipeline (then `make publish`)
 
 test:            ## Python unit + end-to-end tests (needs `make sample` first)
 	$(PY) -m pytest -q
