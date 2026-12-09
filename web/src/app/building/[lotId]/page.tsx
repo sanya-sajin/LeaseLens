@@ -75,12 +75,12 @@ async function Report({ params, searchParams }: Props) {
   const network = b.network_id ? await getOwnerNetwork(b.network_id) : null;
   const v = verdict(b);
 
-  const facts = [
-    b.neighborhood,
-    b.building_type ?? b.land_use_desc,
-    b.year_built && b.year_built > 1700 ? `Built ${b.year_built}` : null,
-    b.is_condo ? plural(b.n_condo_units, "condo unit") : null,
-  ].filter(Boolean);
+  // "Dorchester, three-family home built in 1905" / "Fenway, condo building with 12 units"
+  const kind = (b.building_type ?? b.land_use_desc ?? "building").toLowerCase();
+  const facts =
+    [b.neighborhood, kind].filter(Boolean).join(", ") +
+    (b.year_built && b.year_built > 1700 ? ` built in ${b.year_built}` : "") +
+    (b.is_condo && b.n_condo_units ? `, ${plural(b.n_condo_units, "unit")}` : "");
 
   const rows = CATEGORIES.map((c) => ({ ...c, ...b.recent[c.key] })).filter((r) => r.violations + r.requests > 0);
 
@@ -90,10 +90,10 @@ async function Report({ params, searchParams }: Props) {
         <SiteHeader />
         <header className="band pb-10 pt-6 sm:pb-14 sm:pt-10">
           <div className="measure">
-            <p className="text-[15px] text-slate-muted">{facts.join(" · ")}</p>
+            <p className="text-[15px] text-slate-muted">{facts.charAt(0).toUpperCase() + facts.slice(1)}</p>
             <h1 className="mt-2 text-[36px] font-bold leading-[1.05] sm:text-[52px]">
               {b.address}
-              {unit && <span className="text-slate-muted"> · Unit {unit}</span>}
+              {unit && <span className="text-slate-muted">, unit {unit}</span>}
             </h1>
             <p className="mt-3 text-[15px] text-slate-muted">
               {b.is_condo

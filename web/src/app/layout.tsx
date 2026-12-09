@@ -9,7 +9,7 @@ const schibsted = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-schi
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
-  title: { default: "LeaseLens: a background check for Boston apartments", template: "%s · LeaseLens" },
+  title: { default: "LeaseLens: a background check for Boston apartments", template: "%s | LeaseLens" },
   description:
     "Look up any Boston rental before you sign: code violations, housing complaints and who really owns the building, from the city's own records.",
   openGraph: { siteName: "LeaseLens", type: "website" },

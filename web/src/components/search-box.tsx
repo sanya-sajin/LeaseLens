@@ -6,7 +6,8 @@
 // that submits to /search.
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Loader2, ArrowRight } from "lucide-react";
+import { Search, Loader2 } from "lucide-react";
+import { placeLine } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Hit = {
@@ -162,8 +163,7 @@ export function SearchBox({
             big ? "h-12 px-5" : "h-9 px-3 text-sm",
           )}
         >
-          <span className={big ? "" : "sr-only sm:not-sr-only"}>Look it up</span>
-          <ArrowRight aria-hidden className="size-4" />
+          Look it up
         </button>
       </div>
 
@@ -187,10 +187,10 @@ export function SearchBox({
                 <span className="min-w-0">
                   <span className="block truncate font-medium">
                     {hit.address}
-                    {hit.unit && <span className="text-muted-foreground"> · Unit {hit.unit}</span>}
+                    {hit.unit && <span className="text-muted-foreground">, unit {hit.unit}</span>}
                   </span>
                   <span className="block truncate text-sm text-muted-foreground">
-                    {[hit.neighborhood, hit.zip5, hit.building_type].filter(Boolean).join(" · ")}
+                    {placeLine(hit.neighborhood, hit.zip5, hit.building_type)}
                   </span>
                 </span>
                 {!hit.exact && <span className="shrink-0 text-xs text-muted-foreground">Closest spelling</span>}
