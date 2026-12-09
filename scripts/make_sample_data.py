@@ -135,7 +135,7 @@ def build(out: Path) -> None:
         if quality == "condo":
             # condo main row + one row per unit, each unit its own parcel and owner
             assessment.append({**base, "pid": gis_id, "cm_id": "", "unit_num": "", "lu": "CM",
-                               "lu_desc": "CONDO MAIN", "owner": f"{st_num} {street} CONDOMINIUM TRUST",
+                               "lu_desc": "CONDO MAIN", "_owner": f"{st_num} {street} CONDOMINIUM TRUST",
                                "mail_addressee": "", "mail_street_address": f"{st_num} {street}",
                                "mail_city": "BOSTON", "mail_state": "MA", "mail_zip_code": zipc,
                                "own_occ": "N", "res_units": str(res_units), "total_value": "0"})
@@ -143,7 +143,7 @@ def build(out: Path) -> None:
                 unit_owner = rng.choice(INDIVIDUALS)
                 owner_occ = rng.random() < 0.5
                 assessment.append({**base, "pid": next_pid(), "cm_id": gis_id, "unit_num": str(u),
-                                   "lu": "CD", "lu_desc": "RESIDENTIAL CONDO UNIT", "owner": unit_owner,
+                                   "lu": "CD", "lu_desc": "RESIDENTIAL CONDO UNIT", "_owner": unit_owner,
                                    "mail_addressee": "",
                                    "mail_street_address": f"{st_num} {street} UNIT {u}" if owner_occ else "88 WALNUT ST",
                                    "mail_city": "BOSTON" if owner_occ else "NEWTON", "mail_state": "MA",
@@ -152,19 +152,19 @@ def build(out: Path) -> None:
                                    "total_value": str(rng.randint(450, 900) * 1000)})
                 sam.append(dict(sam_address_id=str(sam_counter), full_address=f"{st_num} {street.title()} #{u}",
                                 street_number=st_num, full_street_name=street.title(), unit=str(u),
-                                zip_code=zipc, mailing_neighborhood=hood, building_id=gis_id, parcel=gis_id))
+                                zip_code=zipc, mailing_neighborhood=hood, building_id=gis_id, parcel_id=gis_id))
                 sam_counter += 1
         else:
             lu = "R3" if res_units == 3 else ("R2" if res_units == 2 else ("R1" if res_units == 1 else "A"))
             assessment.append({**base, "pid": gis_id, "cm_id": "", "unit_num": "", "lu": lu,
-                               "lu_desc": "RESIDENTIAL", "owner": owner,
+                               "lu_desc": "RESIDENTIAL", "_owner": owner,
                                "mail_addressee": "C/O SUNRISE MGMT" if quality == "bad" else "",
                                "mail_street_address": mail[0], "mail_city": mail[1], "mail_state": mail[2],
                                "mail_zip_code": mail[3], "own_occ": "Y" if quality == "normal" else "N",
                                "res_units": str(res_units), "total_value": str(rng.randint(700, 2200) * 1000)})
         sam.append(dict(sam_address_id=str(sam_counter), full_address=f"{st_num} {street.title()}",
                         street_number=st_num, full_street_name=street.title(), unit="",
-                        zip_code=zipc, mailing_neighborhood=hood, building_id=gis_id, parcel=gis_id))
+                        zip_code=zipc, mailing_neighborhood=hood, building_id=gis_id, parcel_id=gis_id))
         sam_counter += 1
 
         # --- violations: bad landlords get many, good ones few
@@ -203,7 +203,7 @@ def build(out: Path) -> None:
                 closed_dt=closed.strftime("%Y-%m-%d %H:%M:%S") if closed < now else "",
                 case_status="Closed" if closed < now else "Open",
                 closure_reason="Case Resolved", case_title=title, subject="Inspectional Services",
-                reason=reason, type=typ, queue="ISD_Housing (INTERNAL)", department="ISD",
+                reason=reason, _type=typ, queue="ISD_Housing (INTERNAL)", department="ISD",
                 location=f"{st_num} {street.title()}  Boston  MA  {zipc}",
                 neighborhood=hood, location_street_name=f"{st_num} {street.title()}",
                 location_zipcode=zipc, latitude="42.33", longitude="-71.09", source="Constituent Call",
@@ -212,7 +212,7 @@ def build(out: Path) -> None:
     # a few unmatched / messy records, like real data has
     requests.append(dict(case_enquiry_id="101009999999", open_dt="2024-03-01 10:00:00", closed_dt="",
                          case_status="Open", closure_reason="", case_title="Rodent activity",
-                         subject="Inspectional Services", reason="Environmental Services", type="Rodent Activity",
+                         subject="Inspectional Services", reason="Environmental Services", _type="Rodent Activity",
                          queue="", department="ISD", location="INTERSECTION of Gordon St & Commonwealth Ave  Boston  MA",
                          neighborhood="Allston", location_street_name="INTERSECTION Gordon St & Commonwealth Ave",
                          location_zipcode="", latitude="", longitude="", source="Citizens Connect App"))

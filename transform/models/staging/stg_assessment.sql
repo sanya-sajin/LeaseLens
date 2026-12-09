@@ -25,9 +25,9 @@ select
                                                                     as display_address,
 
     -- owner, and where the tax bill is mailed (the key to linking LLCs)
-    nullif(nullif(trim(owner), ''), 'None')                         as owner_name,
-    norm_owner(owner)                                               as owner_norm,
-    coalesce(is_entity(owner), false)                               as owner_is_entity,
+    nullif(nullif(trim(_owner), ''), 'None')                        as owner_name,
+    norm_owner(_owner)                                              as owner_norm,
+    coalesce(is_entity(_owner), false)                              as owner_is_entity,
     norm_text(mail_street_address)                                  as mail_street_norm,
     norm_text(mail_city)                                            as mail_city,
     upper(trim(mail_state))                                         as mail_state,
