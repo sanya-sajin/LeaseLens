@@ -26,11 +26,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 import duckdb
 import psycopg
@@ -101,7 +103,24 @@ def database_url() -> str:
                 url = value.strip().strip('"').strip("'")
     if not url:
         raise SystemExit("Set DATABASE_URL (environment variable or .env file). See .env.example.")
-    return url
+    return encode_password(url)
+
+
+def encode_password(url: str) -> str:
+    """Percent-encode the password so characters like @ # / : don't break the URL.
+
+    postgresql://user:p@ss#1@host:5432/db  ->  postgresql://user:p%40ss%231@host:5432/db
+    The host is everything after the LAST "@", so a password may contain "@".
+    Already-encoded passwords (containing %XX) are left alone.
+    """
+    scheme, sep, rest = url.partition("://")
+    userinfo, at, hostpart = rest.rpartition("@")
+    if not sep or not at or ":" not in userinfo:
+        return url
+    user, _, password = userinfo.partition(":")
+    if re.search(r"%[0-9A-Fa-f]{2}", password):
+        return url
+    return f"{scheme}://{user}:{quote(password, safe='')}@{hostpart}"
 
 
 def git_sha() -> str | None:
@@ -165,7 +184,14 @@ def main() -> None:
     duck = duckdb.connect(str(db_file), read_only=True)
 
     counts: dict[str, int] = {}
-    with psycopg.connect(database_url()) as conn, tempfile.TemporaryDirectory() as tmp:
+    try:
+        conn = psycopg.connect(database_url())
+    except psycopg.OperationalError as e:
+        # Don't print the driver's message: it can echo parts of the connection
+        # string (including the password) into public CI logs.
+        raise SystemExit(f"Could not connect to the database ({type(e).__name__}). "
+                         "Check DATABASE_URL: use the Supabase *Session pooler* string.") from None
+    with conn, tempfile.TemporaryDirectory() as tmp:
         cur = conn.cursor()
         cur.execute("create extension if not exists pg_trgm")
         cur.execute("drop schema if exists app_next cascade")

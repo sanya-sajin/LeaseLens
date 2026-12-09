@@ -42,6 +42,15 @@ jobs:
           DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: make publish
 
+      # The public project page (GitHub Pages): tonight's numbers + dbt docs.
+      # Only built after a successful publish, so it never shows numbers the
+      # database doesn't have.
+      - name: Build project page
+        run: make site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
       - name: Write run summary
         if: always()
         run: |
@@ -60,3 +69,16 @@ jobs:
               ).fetchall():
                   print(f"| {source} | {n:,} | {share:.1%} | {latest:%Y-%m-%d} |")
           EOF
+
+  deploy-page:
+    needs: refresh
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # publish to GitHub Pages
+      id-token: write   # prove the deploy comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

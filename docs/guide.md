@@ -23,34 +23,34 @@ The hard part, and the interesting part, is **joining data that wasn't designed 
 
 ## 2. The system on one page
 
-**Today** (works on real data, runs on a laptop):
+**Today** (runs every night in GitHub Actions, on real data):
 
 ```
 Analyze Boston (CKAN API)
-   │  python -m ingest            downloads 4 datasets, skips unchanged files, stores all-text Parquet
+   │  make ingest                downloads 4 datasets, skips unchanged files, stores all-text Parquet
+   │  make check                 every file has the columns the models expect
    ▼
 data/raw/*.parquet
-   │  dbt build (DuckDB)          staging → address matching → owner networks → marts, + data tests
+   │  make build (dbt + DuckDB)  staging → address matching → owner networks → marts, + 24 data tests
    ▼
-data/warehouse.duckdb  ──export──▶  data/app.duckdb (39.6 MB)  ──▶  Streamlit prototype
+data/warehouse.duckdb ──export──▶ data/app.duckdb
+   │  make publish               COPY into Postgres side schema `app_next`, check, swap in for `app` atomically
+   ▼
+Postgres on Supabase  ──▶  Next.js site on Vercel (in progress)
+   │  make site                  status page + dbt docs ──▶ GitHub Pages (sanya-sajin.github.io/LeaseLens)
 ```
 
-**Target** (decision #9):
-
-```
-GitHub Actions, nightly:  ingest → check → dbt build + tests ──(only if every test passes)──▶ Postgres (Supabase)
-                                                                                                  │
-                                              Next.js site on Vercel (search, reports, landlords, compare)
-```
+If any step fails, the later ones don't run: the database and the status page keep the last good data. The Streamlit prototype (`make app`) still runs locally from `data/app.duckdb`.
 
 | Layer | Tool | One-line job |
 |---|---|---|
 | Ingest | Python + CKAN API | Find the right files, download them, store them as Parquet |
 | Transform | dbt + DuckDB | Clean, match addresses to buildings, link owners, aggregate |
 | Quality | dbt tests + pytest + CI | Prove the data and code are right on every change |
-| Serving | Postgres on Supabase *(planned)* | Answer the website's many small queries fast |
+| Serving | Postgres on Supabase | Answer the website's many small queries fast |
 | Site | Next.js on Vercel *(planned)* | Search, building report, landlord page, compare |
-| Orchestration | GitHub Actions | CI on every push now; nightly pipeline *(planned)* |
+| Orchestration | GitHub Actions | CI on every push; nightly pipeline with a quality gate |
+| Public page | GitHub Pages | Live pipeline status + dbt docs, rebuilt nightly |
 
 ---
 
@@ -107,8 +107,10 @@ Each one points to where it lives in the code. Tick them off as you get comforta
 - [ ] **dbt tests** (generic and singular), and why a test is "a query that returns the bad rows"
 - [ ] **Staging → intermediate → marts layering:** one clear job per layer
 - [ ] **Schema drift:** what broke on the first real run and how `make check` catches it (see the build log for Dec 9)
-- [ ] **Data quality gate:** only publish when tests pass *(planned)*
-- [ ] **Serving layer:** why the website reads from Postgres, not the warehouse *(planned)*
+- [ ] **Data quality gate:** only publish when every check passes: `.github/workflows/nightly.yml`
+- [ ] **Serving layer:** why the website reads from Postgres, not the warehouse; blue/green schema swap in one transaction: `scripts/load_serving_db.py`
+- [ ] **Indexes and `EXPLAIN`:** why a lookup by `lot_id` is instant, and what a trigram (`pg_trgm`) index does for typos
+- [ ] **Secrets:** why the database URL lives in a GitHub secret / git-ignored `.env`, never in code or logs
 - [ ] **CI/CD:** GitHub Actions runs the whole pipeline on fake data for every push
 
 **Data science / algorithms**

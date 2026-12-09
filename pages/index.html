@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeaseLens: a background check for Boston apartments</title>
+<meta name="description" content="LeaseLens joins Boston's code violations, 311 complaints and property records so renters can see a building's history and who really owns it. Live status of the nightly data pipeline.">
+<meta property="og:title" content="LeaseLens: a background check for Boston apartments">
+<meta property="og:description" content="Code violations, 311 complaints and owner networks for every Boston building, rebuilt nightly from the city's open data.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b4432c'/><path d='M8 25V14l8-6 8 6v11h-5v-6h-6v6z' fill='%23f7f5f0'/></svg>">
+<style>
+  :root {
+    --paper: #f7f5f0; --card: #fffdf8; --ink: #1c1b19; --muted: #6b675f; --rule: #e3dfd5;
+    --brick: #b4432c; --ok: #2c7a4b;
+    --s1: #0e4f4c; --s2: #2f7d78; --s3: #5fa8a1; --s4: #9ccbc5; --none: #cfc9bc;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141412; --card: #1c1c19; --ink: #ecebe6; --muted: #a29d92; --rule: #2e2d29;
+      --brick: #e0735a; --ok: #5cc28a;
+      --s1: #8fd3cb; --s2: #5aaea6; --s3: #36857e; --s4: #22605b; --none: #4a4740;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--sans); }
+  a { color: inherit; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: currentColor; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { border-bottom: 1px solid var(--rule); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .mark { display: flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.01em; text-decoration: none; }
+  .mark svg { width: 26px; height: 26px; }
+  nav a { font-size: 15px; color: var(--muted); text-decoration: none; margin-left: 22px; }
+  nav a:hover { color: var(--ink); }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: .02em;
+          padding: 6px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--card); color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  h1 { font: 600 clamp(40px, 6.4vw, 76px)/1.02 var(--serif); letter-spacing: -0.025em; margin: 26px 0 22px; max-width: 13ch; }
+  h1 em { font-style: italic; color: var(--brick); }
+  .lede { font-size: clamp(18px, 2vw, 21px); color: var(--muted); max-width: 60ch; margin: 0; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none; border: 1px solid var(--rule); background: var(--card); }
+  .btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .btn:hover { transform: translateY(-1px); }
+  .btn svg { width: 16px; height: 16px; }
+
+  section { padding: 56px 0; border-top: 1px solid var(--rule); }
+  .eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--brick); margin: 0 0 14px; }
+  h2 { font: 600 clamp(28px, 3.4vw, 38px)/1.12 var(--serif); letter-spacing: -0.015em; margin: 0 0 14px; max-width: 24ch; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 64ch; }
+
+  .story { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .story p { margin: 0 0 16px; }
+  .story blockquote { margin: 0; padding: 4px 0 4px 22px; border-left: 3px solid var(--brick); font: italic 22px/1.45 var(--serif); }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+  .tile { background: var(--card); padding: 22px 22px 20px; }
+  .tile .n { font: 600 34px/1.1 var(--serif); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .tile .l { font-size: 14px; color: var(--muted); margin-top: 6px; }
+
+  .grid2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; margin-top: 20px; }
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 24px; }
+  .card h3 { font-size: 16px; margin: 0 0 4px; }
+  .card .note { font-size: 14px; color: var(--muted); margin: 0 0 18px; }
+  .row { margin-bottom: 22px; }
+  .row:last-of-type { margin-bottom: 14px; }
+  .rowhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; margin-bottom: 8px; }
+  .rowhead b { font: 600 22px var(--serif); font-variant-numeric: tabular-nums; }
+  .bar { display: flex; gap: 2px; height: 14px; }
+  .bar span { display: block; height: 100%; min-width: 3px; position: relative; cursor: default; }
+  .bar span:first-child { border-radius: 4px 0 0 4px; }
+  .bar span:last-child { border-radius: 0 4px 4px 0; }
+  .bar span:hover { filter: brightness(1.12); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); padding: 0; margin: 0; list-style: none; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper); font-size: 13px; padding: 7px 10px; border-radius: 8px; opacity: 0; transition: opacity .1s; z-index: 10; white-space: nowrap; }
+
+  .checks { list-style: none; padding: 0; margin: 0; }
+  .checks li { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .checks li:last-child { border-bottom: 0; }
+  .checks svg { flex: none; width: 18px; height: 18px; color: var(--ok); margin-top: 3px; }
+  .checks span { color: var(--muted); }
+  .stamp { font: 13px var(--mono); color: var(--muted); margin-top: 16px; }
+
+  .flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; counter-reset: step; }
+  .step { position: relative; padding: 18px 16px 18px 0; }
+  .step::before { counter-increment: step; content: "0" counter(step); font: 600 12px var(--mono); color: var(--brick); }
+  .step::after { content: ""; position: absolute; top: 25px; left: 30px; right: 10px; height: 1px; background: var(--rule); }
+  .step:last-child::after { display: none; }
+  .step h4 { margin: 10px 0 4px; font-size: 16px; }
+  .step .tool { font: 12px var(--mono); color: var(--muted); }
+  .step p { font-size: 14px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
+  .step.soon h4::after { content: "in progress"; margin-left: 8px; font: 600 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--brick); border: 1px solid currentColor; border-radius: 99px; padding: 2px 6px; vertical-align: 2px; }
+
+  .cards3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .cards3 .card p { font-size: 15px; color: var(--muted); margin: 8px 0 0; }
+  .cards3 .big { font: 600 30px/1.1 var(--serif); margin-top: 18px; font-variant-numeric: tabular-nums; }
+  .cards3 .big + div { font-size: 13px; color: var(--muted); }
+
+  .caveats { columns: 2; column-gap: 48px; padding-left: 18px; margin: 0; color: var(--muted); }
+  .caveats li { margin-bottom: 10px; break-inside: avoid; }
+  .caveats strong { color: var(--ink); }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font-size: 14px; color: var(--muted); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+
+  @media (max-width: 860px) {
+    .story, .grid2, .cards3 { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .tile { padding: 18px 16px; }
+    .tile .n { font-size: 27px; }
+    .flow { grid-template-columns: 1fr 1fr; }
+    .step::after { display: none; }
+    .caveats { columns: 1; }
+    nav a:not(:last-child) { display: none; }
+    .hero { padding-top: 56px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="./">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--brick)"/><path d="M8 25V14l8-6 8 6v11h-5v-6h-6v6z" fill="var(--paper)"/></svg>
+      LeaseLens
+    </a>
+    <nav>
+      <a href="#pipeline">Pipeline</a>
+      <a href="dbt/">Data model</a>
+      <a href="https://github.com/sanya-sajin/LeaseLens">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <span class="pill"><span class="dot"></span><span id="pill-text">Data pipeline live · renter site in progress</span></span>
+    <h1>A background check for <em>Boston</em> apartments.</h1>
+    <p class="lede">Paste an address and see what a landlord won't tell you on the tour: the building's <strong>code violations</strong>, its <strong>311 complaints</strong> about heat, pests and leaks, and <strong>who really owns it</strong>, even when they hide behind a different LLC for every building.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://github.com/sanya-sajin/LeaseLens">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        Read the code
+      </a>
+      <a class="btn" href="dbt/">Explore the data model &amp; lineage →</a>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap story">
+      <div>
+        <p class="eyebrow">Why I'm building this</p>
+        <h2>Our first apartment hunt, and everything a tour doesn't show you.</h2>
+      </div>
+      <div>
+        <p>My friends and I are moving into our first apartment together in May, on a tight budget. On every tour I kept wondering about what I couldn't see. Does the heat actually work in January? Has the city cited this building? Who owns it, and how do they treat their other tenants?</p>
+        <p>All of that is public. It's just scattered across separate city datasets that were never designed to be joined, and no renter is going to cross-reference them by hand. So I'm building the tool I wanted: one address in, one honest report out.</p>
+        <blockquote>The renter-facing site is in progress. This page is the live pulse of the pipeline behind it, rebuilt every night.</blockquote>
+      </div>
+    </div>
+  </section>
+
+  <section id="pipeline">
+    <div class="wrap">
+      <p class="eyebrow">Last night's build</p>
+      <h2>Four city datasets, joined into one record per building.</h2>
+      <p class="sub">Every number below comes from tonight's run of the pipeline, on real City of Boston data. If any check fails, nothing gets published and the site keeps the last good data.</p>
+
+      <div class="tiles" id="tiles">
+        <div class="tile"><div class="n" data-k="parcels">–</div><div class="l">property parcels</div></div>
+        <div class="tile"><div class="n" data-k="addresses">–</div><div class="l">official addresses, searchable</div></div>
+        <div class="tile"><div class="n" data-k="violations">–</div><div class="l">building code violations</div></div>
+        <div class="tile"><div class="n" data-k="requests">–</div><div class="l">housing 311 complaints</div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h3>Matched to the right building</h3>
+          <p class="note">Records arrive as typed-in addresses. Each one is matched with the most reliable method available, and the method is kept with the record.</p>
+          <div id="bars"></div>
+          <ul class="legend" id="legend"></ul>
+        </div>
+        <div class="card">
+          <h3>Quality gate</h3>
+          <p class="note">What has to pass before anything reaches the database the site reads.</p>
+          <ul class="checks" id="checks">
+            <li><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z"/></svg><div>Source columns match what the models expect<br><span>catches the city renaming or dropping a field</span></div></li>
+            <li><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z"/></svg><div><b id="c-tests">–</b> data tests pass<br><span>keys, accepted values, match-rate floors, matching rules</span></div></li>
+            <li><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z"/></svg><div>Row counts match after loading Postgres<br><span>then the new tables swap in, all at once</span></div></li>
+          </ul>
+          <div class="stamp" id="stamp">Waiting for tonight's numbers…</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <p class="eyebrow">How it works</p>
+      <h2>A small, real data platform, end to end.</h2>
+      <p class="sub">Built like a production pipeline, just sized for one city: incremental ingest, a tested transformation layer, and a separate serving database the site reads from.</p>
+      <div class="flow">
+        <div class="step"><h4>Ingest</h4><div class="tool">Python · CKAN API</div><p>Finds the newest files for each dataset, skips unchanged ones, lands them as Parquet.</p></div>
+        <div class="step"><h4>Check</h4><div class="tool">schema contract</div><p>Compares every file's columns with what the models expect.</p></div>
+        <div class="step"><h4>Transform</h4><div class="tool">dbt · DuckDB</div><p>Staging → address matching → owner networks → marts.</p></div>
+        <div class="step"><h4>Test</h4><div class="tool">dbt tests · pytest</div><p>Data tests gate the run; CI rebuilds everything on every push.</p></div>
+        <div class="step"><h4>Serve</h4><div class="tool">Postgres · Supabase</div><p>Atomic schema swap, trigram index for typo-tolerant search.</p></div>
+        <div class="step soon"><h4>Site</h4><div class="tool">Next.js · Vercel</div><p>Search, building report, landlord pages, compare.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <p class="eyebrow">The hard parts</p>
+      <h2>Joining data that was never meant to be joined.</h2>
+      <div class="cards3">
+        <div class="card">
+          <h3>Messy addresses → buildings</h3>
+          <p>"45 hemenway street apt 3" and "45 HEMENWAY ST" have to land on the same building. Boston repeats street names across neighborhoods, so a key is only trusted when it points to exactly one lot. Ties are broken with the lot's own tax record.</p>
+          <div class="big" id="h-viol">–</div><div>of violations matched</div>
+        </div>
+        <div class="card">
+          <h3>LLCs → landlords</h3>
+          <p>Landlords often hold each building in its own LLC. Owners that share a tax-bill mailing address are linked with union-find, and "hub" addresses (law firms, banks) are excluded so strangers don't get merged.</p>
+          <div class="big" id="h-net">–</div><div id="h-net-sub">owner networks linking several names</div>
+        </div>
+        <div class="card">
+          <h3>Never publish bad data</h3>
+          <p>The site reads from a separate Postgres database. New data is built off to the side, checked, then swapped in inside one transaction, so readers never see a half-finished load.</p>
+          <div class="big">0</div><div>seconds of half-loaded data</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <p class="eyebrow">What it can't tell you</p>
+      <h2>Honest limits.</h2>
+      <ul class="caveats">
+        <li><strong>No record doesn't mean no problem.</strong> Plenty of issues are never reported to the city.</li>
+        <li><strong>311 reflects who complains,</strong> not just building condition, so rankings are per unit and shown as percentiles.</li>
+        <li><strong>A closed violation</strong> doesn't always mean the problem was fixed.</li>
+        <li><strong>Owner networks are inferred</strong> from public records. They're leads, not legal findings.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>Built by <a href="https://github.com/sanya-sajin">Sanya Sajin</a> · Data from <a href="https://data.boston.gov">Analyze Boston</a> (public domain). Not affiliated with the City of Boston.</div>
+    <div><a href="https://github.com/sanya-sajin/LeaseLens">Source</a> · <a href="dbt/">Data model</a> · <a href="https://github.com/sanya-sajin/LeaseLens/blob/main/docs/decisions.md">Design decisions</a></div>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+  // Labels for each match method, in order of confidence (most reliable first).
+  const METHODS = [
+    ["sam_id", "City address ID", "--s1"],
+    ["street+zip", "Number + street + ZIP", "--s2"],
+    ["home_address", "Tie broken by tax record", "--s3"],
+    ["street", "Street unique citywide", "--s4"],
+    ["unmatched", "Not matched", "--none"],
+  ];
+  const fmt = n => n.toLocaleString("en-US");
+  const pct = s => (s * 100).toFixed(1) + "%";
+  const tip = document.getElementById("tip");
+
+  function bar(label, shares) {
+    const matched = 1 - (shares.unmatched || 0);
+    const segs = METHODS.filter(([k]) => shares[k]).map(([k, name, v]) =>
+      `<span style="flex:${shares[k]};background:var(${v})" data-tip="${name}: ${pct(shares[k])}"></span>`).join("");
+    return `<div class="row"><div class="rowhead"><span>${label}</span><b>${pct(matched)}</b></div>
+            <div class="bar" role="img" aria-label="${label}: ${pct(matched)} matched">${segs}</div></div>`;
+  }
+
+  fetch("stats.json").then(r => r.json()).then(s => {
+    const src = Object.fromEntries(s.sources.map(x => [x.source.startsWith("311") ? "requests" : "violations", x]));
+    const vals = { parcels: s.counts.parcels, addresses: s.counts.addresses,
+                   violations: src.violations.records, requests: src.requests.records };
+    document.querySelectorAll("[data-k]").forEach(el => el.textContent = fmt(vals[el.dataset.k]));
+
+    document.getElementById("bars").innerHTML =
+      bar("Code violations", s.match_methods.violations) + bar("Housing 311 complaints", s.match_methods.requests);
+    const used = new Set([...Object.keys(s.match_methods.violations), ...Object.keys(s.match_methods.requests)]);
+    document.getElementById("legend").innerHTML = METHODS.filter(([k]) => used.has(k))
+      .map(([, name, v]) => `<li><i style="background:var(${v})"></i>${name}</li>`).join("");
+
+    document.getElementById("c-tests").textContent = `${s.checks.tests_passed} of ${s.checks.tests_total}`;
+    document.getElementById("h-viol").textContent = pct(src.violations.matched_share);
+    document.getElementById("h-net").textContent = fmt(s.counts.multi_owner_networks);
+    document.getElementById("h-net-sub").textContent =
+      `owner networks linking 2+ names, covering ${fmt(s.counts.parcels_in_multi_owner_networks)} parcels`;
+
+    const built = new Date(s.built_at);
+    const latest = s.sources.map(x => x.latest).sort().pop();
+    document.getElementById("stamp").textContent =
+      `Built ${built.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} · ${s.checks.models} models in ${s.checks.seconds}s · newest record ${latest}`;
+  }).catch(() => {
+    document.getElementById("stamp").textContent = "Stats unavailable right now. The pipeline publishes them nightly.";
+  });
+
+  document.addEventListener("mousemove", e => {
+    const t = e.target.closest("[data-tip]");
+    if (!t) { tip.style.opacity = 0; return; }
+    tip.textContent = t.dataset.tip;
+    tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
+    tip.style.top = (e.clientY - 38) + "px";
+    tip.style.opacity = 1;
+  });
+</script>
+</body>
+</html>

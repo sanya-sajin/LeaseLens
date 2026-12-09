@@ -1,98 +1,166 @@
-# LeaseLens 🏠
+# LeaseLens
 
+**A background check for Boston apartments, built from the city's own public records.**
+
+[![Live pipeline status](https://img.shields.io/badge/live-pipeline%20status-b4432c)](https://sanya-sajin.github.io/LeaseLens/)
+[![nightly](https://github.com/sanya-sajin/LeaseLens/actions/workflows/nightly.yml/badge.svg)](https://github.com/sanya-sajin/LeaseLens/actions/workflows/nightly.yml)
 [![ci](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml/badge.svg)](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml)
 
-**A background check for Boston apartments, built from the city's public records.**
+**🔗 Live:** [sanya-sajin.github.io/LeaseLens](https://sanya-sajin.github.io/LeaseLens/): the pipeline's status page, rebuilt every night from real City of Boston data · [data model & lineage (dbt docs)](https://sanya-sajin.github.io/LeaseLens/dbt/)
+**🚧 In progress:** the renter-facing website (Next.js on Vercel), reading from the Postgres database this pipeline already publishes to.
 
-`Python` · `DuckDB` · `dbt` · `SQL` · `pytest` · `GitHub Actions` · *coming next:* `Postgres (Supabase)` · `Next.js` · `Vercel`
-
-### Highlights (on real City of Boston data, Dec 2026)
-- **ELT pipeline over 4 open datasets:** 184K parcels, 399K official addresses, 17.5K code violations, 1.36M 311 requests (2022–2026), pulled from the city's CKAN API with change detection and stored as Parquet.
-- **Entity resolution, measured:** typed-in addresses are matched to buildings for **98.9% of violations** and **98.0% of housing 311 complaints**. Every record keeps *how* it was matched, so the rate is tested and tracked.
-- **LLC owner networks:** owners are linked through shared tax-bill mailing addresses using union-find, with "hub" addresses (law firms, banks) excluded to avoid false merges.
-- **Data quality as code:** dbt data tests, a column-drift check that caught 4 schema mismatches on the first real run, and CI that rebuilds the whole pipeline on every push.
-- **Documented decisions:** every design choice and trade-off is logged in [`docs/decisions.md`](docs/decisions.md); the build log is in [`docs/guide.md`](docs/guide.md).
-
-My friends and I are looking for our first apartment for this spring on a tight budget. On tours I kept wondering about what I couldn't see. Does the heat actually work in January? Has the city cited this building? Who really owns it, and how do their other buildings look?
-
-All of that is public, but it's spread across several city datasets that no renter is going to cross-reference by hand. So I'm building a tool that does it: **paste an address (or a whole listing) and get one report.**
-
-- **The building's record:** code violations and housing-related 311 complaints, grouped into heat, pests, mold/leaks, fire safety, structural and more, and ranked against every residential building in Boston.
-- **Who owns it, really:** landlords often hold each building in a separate LLC. The tool links owners that share a tax-bill mailing address into one *owner network* and shows that landlord's whole portfolio and track record.
-- **Questions to ask on the tour,** generated from the evidence. Example: *"How is the unit heated, and what was fixed after the heat complaints?" (5 heat-related records, in 2 different winters).*
-- **A shortlist** to compare places side by side, with rent per person.
-
-![Report for a building (synthetic sample data)](docs/img/report_sample.png)
-<sub>Screenshot from the synthetic development dataset. Addresses and owners are fake.</sub>
-
-> **Status (Dec 2026):** the pipeline runs on **real** Boston data: 98.9% of code violations and 98.0% of housing 311 complaints are matched to a building. Next: a nightly pipeline and a public website (Next.js). See the [roadmap](#roadmap) and the [project guide](docs/guide.md).
+`Python` · `SQL` · `dbt` · `DuckDB` · `Postgres (Supabase)` · `GitHub Actions` · `pytest` · *next:* `Next.js` · `Vercel`
 
 ---
 
-## How it works
+## Why I'm building this
+
+My friends and I are moving into our first apartment together in May, on a tight budget. On every tour I kept wondering about what I couldn't see. Does the heat actually work in January? Has the city cited this building? Who really owns it, and how do their other buildings look?
+
+All of that is public. It's just spread across separate city datasets that were never designed to be joined, and no renter is going to cross-reference them by hand. So I'm building the tool I wanted: **paste an address (or a whole listing) and get one report.**
+
+- **The building's record:** code violations and housing-related 311 complaints, grouped into heat, pests, mold/leaks, fire safety, structural and more, and ranked per unit against every residential building in Boston.
+- **Who owns it, really:** landlords often hold each building in a separate LLC. LeaseLens links owners that share a tax-bill mailing address into one *owner network*, and shows that landlord's whole portfolio and track record.
+- **Questions to ask on the tour,** generated from the evidence. Example: *"How is the unit heated, and what was fixed after the heat complaints?" (5 heat-related records, in 2 different winters).*
+- **Compare** a few places side by side, with a link you can send to the group chat.
+
+![Building report from the prototype (synthetic sample data)](docs/img/report_sample.png)
+<sub>The working prototype (Streamlit), shown on the synthetic development dataset. Addresses and owners are fake.</sub>
+
+## By the numbers (real data, Dec 2026)
+
+| | |
+|---|---|
+| **City datasets joined** | 4: property assessment, official addresses (SAM), code violations, 311 requests |
+| **Volume** | 184K parcels · 399K official addresses · 17.5K violations (2009–2026) · 1.36M 311 requests, 247K of them housing-related |
+| **Violations matched to a building** | **98.9%** (94.8% by the city's own address ID, the rest by address matching) |
+| **Housing 311 complaints matched** | **98.0%**, up from 96.6% after a tie-break rule ([decision #10](docs/decisions.md)) that recovered 3,395 complaints |
+| **Owner networks** | 6,647 networks that tie together 2+ differently named owners, covering 32K parcels |
+| **Quality gate** | 15 dbt models, 24 data tests, a schema-drift check and 21 pytest tests, all of which must pass before anything is published |
+| **Serving database** | ~1.1M rows across 6 tables in Postgres, swapped in atomically every night |
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Analyze Boston open data
-        A[Property assessment<br/>owners + mailing addresses]
-        S[SAM addresses<br/>official address list]
-        V[Building & property<br/>violations]
-        R[311 service requests]
+    subgraph city [Analyze Boston open data]
+        A[Property assessment]
+        S[SAM addresses]
+        V[Code violations]
+        R[311 requests]
     end
-    A & S & V & R -->|python -m ingest<br/>CKAN API → Parquet| RAW[(data/raw<br/>Parquet)]
-    RAW --> STG[dbt staging<br/>types + cleanup]
-    STG --> ADDR[address index<br/>+ matching]
-    STG --> OWN[owner networks<br/>entity resolution]
-    ADDR & OWN --> MART[(marts in DuckDB<br/>lots · landlords · events)]
-    MART --> APP[Streamlit app]
+    city -->|Python · CKAN API<br/>incremental download| RAW[(Parquet<br/>raw, all text)]
+    RAW --> CHK{schema<br/>check}
+    CHK --> DBT[dbt + DuckDB<br/>staging → matching →<br/>owner networks → marts]
+    DBT --> GATE{24 data<br/>tests}
+    GATE -->|all pass| PG[(Postgres on Supabase<br/>atomic schema swap)]
+    GATE -->|all pass| PAGE[Status page + dbt docs<br/>GitHub Pages]
+    PG --> WEB[Next.js site on Vercel<br/><i>in progress</i>]
 ```
 
-| Layer | Tool | What happens |
+All of it runs **every night in GitHub Actions** ([`nightly.yml`](.github/workflows/nightly.yml)). Each step only runs if the one before it succeeded, so if the city renames a column or a test fails, nothing is published and the site keeps the last good data.
+
+| Layer | Tools | What it does |
 |---|---|---|
-| **Ingest** | Python, CKAN API | Finds the right files for each dataset (e.g. the newest fiscal year), skips files that haven't changed, and stores everything as text in Parquet. |
-| **Transform** | dbt + DuckDB | SQL models clean, match and aggregate the data. 39 data tests run on every build, including a check that alerts when address matching gets worse. |
-| **Address matching** | SQL | Turns "45 hemenway street apt 3" and "45 HEMENWAY ST" into the same key. Boston has duplicate street names across neighborhoods, so a key is only used when it points to exactly one building. |
-| **Owner networks** | dbt Python model | Links owners through shared mailing addresses, grouped with union-find. Big management companies and law firms are excluded as links so unrelated landlords aren't merged. |
-| **App** | Streamlit | Address search with typo tolerance, building report, landlord lookup, shortlist. |
+| **Ingest** | Python, CKAN API | Discovers each dataset's files through the API (e.g. the newest fiscal year), skips unchanged files using a manifest, and lands everything as **all-text Parquet** so bad values can't crash a download. |
+| **Schema check** | Python, DuckDB | Compares every file's columns against a contract in [`config/sources.yml`](config/sources.yml). On the first real run it caught 4 mismatches between the city's documentation and its actual files. |
+| **Transform** | dbt, DuckDB | Staging views cast and clean; intermediate models build the address index, match records to buildings and resolve owner networks; marts are the tables the app reads. |
+| **Quality gate** | dbt tests, pytest | Uniqueness, accepted values, match-rate floors, and singular tests that check a matching rule did what it claims. |
+| **Serving** | Postgres (Supabase), psycopg | Copies the marts with `COPY`, builds indexes (including a **trigram index** for typo-tolerant search), and swaps the new schema in **inside one transaction**. |
+| **CI** | GitHub Actions | On every push: generates fake data, builds the whole pipeline, publishes it to a throwaway Postgres 17, and runs every test against it. |
 
-Start here: [`docs/guide.md`](docs/guide.md) · more detail: [`docs/how_it_works.md`](docs/how_it_works.md) · design decisions: [`docs/decisions.md`](docs/decisions.md) · data sources and caveats: [`docs/data_sources.md`](docs/data_sources.md)
+## The interesting problems
 
-## Run it
+**1. Entity resolution: messy addresses → buildings.**
+Violations and 311 complaints arrive as typed-in addresses: `45 hemenway street apt 3`, `45 HEMENWAY ST #3`, `45 Hemenway St.`. They have to land on the right *lot* (a building, not a condo unit). Matching runs as a cascade, most reliable method first, and every record keeps the method that matched it:
+1. the city's own address ID, when the record has one (94.8% of violations);
+2. house number + normalized street + ZIP, used **only if it points to exactly one lot**;
+3. if it points to several (usually a building plus a side lot), the lot whose own tax record carries that address;
+4. house number + street when that street name is unique citywide (Boston repeats street names across neighborhoods).
+
+Cleanup lives in one set of SQL functions ([`macros/udfs.sql`](transform/macros/udfs.sql)) used by the pipeline *and* the search box, so they can't drift apart. Each new rule gets its effect measured on real data before it's merged ([decisions #10](docs/decisions.md)).
+
+**2. Owner networks: LLCs → landlords.**
+Owners that share a tax-bill mailing address are linked, and the connected components (found with **union-find** in a [dbt Python model](transform/models/intermediate/int_owner_networks.py)) become networks. Mailing addresses shared by too many owners (law firms, banks, management companies) are treated as **hubs** and ignored, so unrelated landlords don't get merged into one blob.
+
+**3. Never publishing bad data.**
+The site reads from Postgres, not the warehouse: DuckDB is great for building, Postgres for many small concurrent reads. The [load script](scripts/load_serving_db.py) builds every table in a side schema, checks row counts against DuckDB and a minimum number of buildings, then renames schemas inside one transaction. Readers see the old data or the new data, never half of each. Every load is logged in `meta.load_runs`.
+
+**4. Being honest about the data.**
+A ranking built on 311 complaints partly measures *who complains*, not just building condition. So buildings are ranked **per unit, as a percentile among residential buildings**, and the report always shows the underlying records. See [what it can't tell you](#what-it-cant-tell-you).
+
+## Design decisions
+
+Every choice that changes what the data means is written down with the options and trade-offs in [`docs/decisions.md`](docs/decisions.md). A few:
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | DuckDB + Parquet for the pipeline | A few million rows and one developer: an in-process database is fast and free. |
+| 3 | Raw layer is all text | Bad values become NULLs in SQL instead of crashing the download, and every cast is visible. |
+| 5 | The *lot* is the unit of a building | Condo units are separate parcels, but renters care about the building. |
+| 6 | Owner networks via shared mailing address, skipping hubs | Links one landlord's LLCs without merging strangers who share a law firm. |
+| 9 | Warehouse → serving split, behind a quality gate | DuckDB builds, Postgres serves, and only tested data crosses over. |
+| 10 | Break ambiguous-address ties with the lot's own tax record | +3,395 complaints matched, measured before merging, guarded by a test. |
+
+## Repo tour
+
+```
+config/sources.yml     which city datasets to download + the columns each must have
+ingest/                CKAN API → data/raw/*.parquet, change detection, schema check
+transform/             dbt project (DuckDB)
+  macros/                shared SQL functions: address + owner-name cleanup, matching
+  models/staging/        one view per source: types and cleanup
+  models/intermediate/   address index, matching, owner networks (Python model)
+  models/marts/          the tables the app reads
+  tests/                 singular data tests
+scripts/               sample-data generator, exports, Postgres load, status-page build
+pages/                 the live status page (static HTML + nightly stats.json)
+leaselens/             Python used by the app: address parsing, search, tour questions
+app/                   Streamlit prototype
+tests/                 pytest: unit, end-to-end on sample data, serving database
+docs/                  guide, how it works, decisions, data sources
+```
+
+## Run it yourself
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 make setup
 
-make sample     # build on fake data (10 seconds), then:
-make app        # http://localhost:8501
+make sample     # build the whole pipeline on fake data (~10 s, no download)
+make test       # pytest
+make app        # the prototype at http://localhost:8501
 
-make all        # the real thing: download city data, build, test, export
-make docs       # dbt's lineage graph of every model
+make all        # the real thing: download city data, check, build + test, export
+make publish    # copy the app tables to Postgres (needs DATABASE_URL, see .env.example)
+make docs       # dbt's documentation site with the lineage graph
 ```
 
 ## What it can't tell you
 
 - **No record doesn't mean no problem.** Plenty of issues never get reported to the city.
+- **311 reflects who complains,** not just how a building is maintained.
 - A closed violation doesn't always mean the problem was fixed.
 - Ownership reflects the latest assessment date (January 1), so recent sales can lag.
 - Owner networks are **inferred** from public records. They're leads, not legal findings.
 
 ## Roadmap
 
-- [x] Ingestion from the Analyze Boston API, with change detection
+- [x] Ingestion from the Analyze Boston API, with change detection and a schema contract
 - [x] dbt pipeline: staging → address matching → owner networks → marts, with data tests
-- [x] App: address search, building report, tour questions, landlord lookup, shortlist
-- [x] CI: full pipeline and tests on every push
-- [x] First real-data run: verify columns, reach 95%+ of records matched to a building
-- [ ] Spot-check owner networks by hand against the state corporations registry
-- [x] 311 data for 2025+ (already published in the main dataset)
-- [ ] Nightly pipeline in GitHub Actions, publishing only when every data test passes
-- [ ] Public website: Next.js on Vercel, served from Postgres (Supabase)
-- [ ] Landlord pages and a shareable side-by-side Compare view
-- [ ] Commute times for each person
-- [ ] Model: predict which buildings will get new violations next year (validated on held-out years)
+- [x] Real data: 98.9% of violations and 98.0% of housing complaints matched to a building
+- [x] Prototype app: search, building report, tour questions, landlord lookup
+- [x] Nightly pipeline in GitHub Actions, publishing only when every check passes
+- [x] Serving layer: Postgres on Supabase with an atomic swap and typo-tolerant search
+- [x] Live status page and dbt docs on GitHub Pages
+- [ ] **Website v1** (Next.js on Vercel): search, building report, landlord page *(in progress)*
+- [ ] Compare view with a shareable link, link-preview images per building
+- [ ] Hand-check the largest owner networks against the state corporations registry
+- [ ] Model: predict which buildings will get new violations next year, validated on held-out years
 - [ ] Write-up: who are Boston's landlords with the most violations?
 
 ## Data
 
-All data comes from [Analyze Boston](https://data.boston.gov), the City of Boston's open data portal, under the ODC Public Domain Dedication and License. This project isn't affiliated with the City of Boston.
+All data comes from [Analyze Boston](https://data.boston.gov), the City of Boston's open data portal, under the ODC Public Domain Dedication and License. This project isn't affiliated with the City of Boston. Details and caveats for each dataset: [`docs/data_sources.md`](docs/data_sources.md).
+
+*Built by [Sanya Sajin](https://github.com/sanya-sajin).*

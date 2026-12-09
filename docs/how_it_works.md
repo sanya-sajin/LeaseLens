@@ -71,6 +71,13 @@ The tables the app reads:
 - `leaselens/tour_questions.py` contains plain-Python rules that turn counts into questions, with the evidence attached. Unit tested in `tests/`.
 - Streamlit re-runs the script top to bottom on every interaction. `st.session_state` keeps the shortlist between runs.
 
+## 7b. Serving and the nightly run: `scripts/load_serving_db.py`, `.github/workflows/nightly.yml`
+- The website doesn't read DuckDB. Every night, after all tests pass, `make publish` copies the six `mart_*` tables into **Postgres on Supabase** (schema `app`, tables without the `mart_` prefix).
+- It loads into a side schema, `app_next`, using Postgres `COPY` (bulk load, much faster than inserts), creates indexes, checks row counts against DuckDB, and only then renames `app_next` → `app` inside one transaction. A failed load leaves yesterday's data in place.
+- `meta.load_runs` keeps one row per load: when, which commit, row counts, seconds.
+- `make site` turns the run's numbers into `stats.json` for the static page in `pages/`, next to dbt's generated docs, and GitHub Pages serves them.
+- The connection string is a GitHub secret (`SUPABASE_DB_URL`). Locally it goes in `.env`, which git ignores.
+
 ## 8. Testing at three levels
 1. **Data tests** (dbt): rules about the data itself.
 2. **Unit tests** (pytest): address parsing and question rules.
