@@ -144,6 +144,7 @@ Each one points to where it lives in the code. Tick them off as you get comforta
 - [ ] **One rule, two engines:** `norm_street()` generated for Postgres from the dbt list, with a parity test (decision #13)
 - [ ] **Accessibility:** an ARIA combobox, text equivalents for every graphic, color never the only signal (`web/src/components/search-box.tsx`)
 - [ ] **Design tokens:** one definition per color, light and dark (`web/src/app/globals.css`)
+- [ ] **Streaming and status codes:** why a streamed page can't turn into a 404 afterwards, and what Next.js does instead
 
 ---
 
@@ -200,6 +201,15 @@ Newest at the bottom. Each entry: what we did, what went wrong, what you learned
 - **Grants belong to tables.** If you rebuild tables, you have to re-grant, or the next load locks the website out.
 - **Check the data before designing the metric.** "Per unit" sounded right until the unit column turned out to be empty for 87% of buildings.
 - **Privacy is easiest at the source.** Filtering before the serving layer means the website can't leak what it never receives.
+
+### Dec 9, 2026 (late): design review
+**Did:**
+- Checked the site against a list of common template habits and fixed three: middle-dot fact strings, an arrow on the search button, and a row of identical cards (now a spec-sheet layout). Logged in `site_design.md` §7 ([#10](https://github.com/sanya-sajin/LeaseLens/pull/10)).
+- CI caught that an unknown building returned status 200: once a page starts streaming, its status is already sent, so Next.js shows the not-found page with a `noindex` tag instead. The smoke test now accepts either.
+
+**Lessons:**
+- **Streaming has a cost:** a page that streams can't change its HTTP status afterwards.
+- **Generic beats nothing, specific beats generic:** a design looks expensive when its choices come from the subject (Boston slate and brick, a record card), not from a default kit.
 
 ## 7. Interview prep
 
