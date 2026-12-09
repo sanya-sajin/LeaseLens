@@ -74,3 +74,20 @@ Format: context → decision → trade-off.
 **Why:** no guessed numbers, and "more issues than 87% of Boston three-family homes" is a sentence a renter understands immediately. A wide bucket like "7-30 units" would make A's estimates misleading.
 **Result (real data):** 78,797 buildings ranked (was 10,906 condo buildings only); 3,463 landlords ranked (was 0).
 **Trade-off:** within a type, size still varies ("Apartment building (7+ units)" mixes 7 and 300 units), so bigger buildings in a bucket look worse. The ranking isn't citywide across types.
+
+### 13. How the website reads the data (Dec 9, 2026)
+**Context:** the site needs typo-tolerant search and fast building pages. The data lives in Postgres (decision #9), behind a read-only login (`web_reader`).
+**Decision:**
+- **Server-side only.** Next.js server components and route handlers query Postgres directly with the `postgres` driver, through one module (`web/src/lib/db.ts`) that can't be imported by browser code. The browser never holds a database credential.
+- **No Supabase client library or Data API.** The `app` schema isn't exposed over HTTP; one access path is easier to secure and explain.
+- **Transaction pooler** (port 6543). Serverless functions open many short connections; the pooler shares a few real ones. Prepared statements are off, because the pooler can't keep them between transactions.
+- **Region:** functions run in Vercel's `pdx1` (Portland), next to Supabase in AWS `us-west-2` (Oregon). Every query is a same-region round trip.
+- **Caching:** building pages are cached for an hour (incremental static regeneration). The data only changes nightly.
+- **Address cleanup keeps one home (extends #4).** The street-name rules stay in `dbt_project.yml`. The load script generates a Postgres `app.norm_street()` from the same list, and a test checks that DuckDB and Postgres clean a set of tricky addresses identically. Finding the address inside pasted text (a parsing step, not cleanup) is ported from `leaselens/address.py` to TypeScript, with the same test cases.
+- **npm,** not pnpm: it's already installed, so there's nothing extra to set up.
+**Trade-off:** server-rendered pages need a running function (not a static file), which is slower on a cold start than a CDN file; caching hides most of that. Two engines run the street-name rules, kept honest by a test rather than by construction.
+
+### 14. Website design language (Dec 9, 2026)
+**Decision:** every building gets a *file*, modeled on a property record card: the address as the title on a slate band, a one-sentence verdict, and two signature graphics. The **record strip** is a timeline of every record, one row per category, with heating seasons shaded. **Peer standing** places the building among buildings of its type. Colors: white ground, Boston slate `#1e2b37`, brick accent, harbor-teal support. Type: Schibsted Grotesk (display) and Public Sans (text). The full plan is in [`site_design.md`](site_design.md).
+**Why:** the site should feel like a trustworthy public record, not a listing site or a dashboard. The verdict-first layout answers "should I worry?" in five seconds on a phone, and every number links to its evidence.
+**Rejected:** the status page's cream-and-serif look (reads as a template at website scale); letter grades (they imply a precision the 311 data doesn't have, and would change what the ranking means: decision #12 stays as is, phrased in words).

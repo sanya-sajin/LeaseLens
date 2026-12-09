@@ -1,0 +1,57 @@
+// Smoke test: start the built site (`npm start`) against a database loaded
+// with the SAMPLE data, then run this. It checks the things a visitor does
+// first, end to end: home page, search (with a typo), a building report, a
+// missing building. CI runs it on every push.
+const BASE = process.env.SMOKE_URL ?? "http://localhost:3000";
+let failures = 0;
+
+async function check(name, fn) {
+  try {
+    await fn();
+    console.log(`  ok   ${name}`);
+  } catch (err) {
+    failures++;
+    console.log(`  FAIL ${name}: ${err.message}`);
+  }
+}
+const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+await check("home page renders", async () => {
+  const res = await fetch(BASE);
+  const html = await res.text();
+  assert(res.ok, `status ${res.status}`);
+  assert(html.includes("Look up a Boston rental"), "headline missing");
+});
+
+let lotId;
+await check("search finds an exact address", async () => {
+  const data = await (await fetch(`${BASE}/api/search?q=${encodeURIComponent("167 Hemenway St")}`)).json();
+  assert(data.hits?.length > 0, "no hits");
+  assert(data.hits[0].exact, "first hit isn't exact");
+  lotId = data.hits[0].lot_id;
+});
+
+await check("search tolerates a typo and pasted listing text", async () => {
+  const q = "Sunny 2BR! 167 hemmenway street, apt 3. $3,100/mo";
+  const data = await (await fetch(`${BASE}/api/search?q=${encodeURIComponent(q)}`)).json();
+  assert(data.hits?.some((h) => h.lot_id === lotId), `expected ${lotId}, got ${JSON.stringify(data.hits)}`);
+});
+
+await check("building report renders", async () => {
+  const res = await fetch(`${BASE}/building/${lotId}`);
+  const html = await res.text();
+  assert(res.ok, `status ${res.status}`);
+  assert(html.includes("167 Hemenway St"), "address missing");
+  assert(/reported in the last 3 years|No code violations/.test(html), "verdict missing");
+});
+
+await check("unknown building is a 404", async () => {
+  const res = await fetch(`${BASE}/building/0000000001`);
+  assert(res.status === 404, `status ${res.status}`);
+});
+
+if (failures) {
+  console.log(`${failures} smoke check(s) failed`);
+  process.exit(1);
+}
+console.log("All smoke checks passed");

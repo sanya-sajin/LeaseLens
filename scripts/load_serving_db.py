@@ -12,7 +12,9 @@ How a load works (a "blue/green" swap):
   3. In ONE transaction, rename `app` -> `app_old` and `app_next` -> `app`.
      Readers see either the old data or the new data, never half of each.
   4. Record the run in `meta.load_runs` (kept across loads).
-  5. Re-grant read access to the website's login (`web_reader`, see
+  5. (Also published: app.norm_street(), the street cleanup function, so the
+     website cleans typed addresses exactly like the pipeline did.)
+  6. Re-grant read access to the website's login (`web_reader`, see
      sql/web_reader.sql): the new `app` schema starts with no grants.
 
 Usage:
@@ -38,6 +40,7 @@ from urllib.parse import quote
 
 import duckdb
 import psycopg
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -165,6 +168,30 @@ def copy_rows(cur: psycopg.Cursor, duck: duckdb.DuckDBPyConnection, source: str,
     return cur.execute(f"select count(*) from app_next.{spec['name']}").fetchone()[0]
 
 
+def norm_street_sql(schema: str) -> str:
+    """Postgres version of the pipeline's norm_street() macro (decision #13).
+
+    Generated from the SAME street-suffix list in dbt_project.yml, so the
+    website cleans a typed street exactly like the pipeline cleaned the city's
+    records. tests/test_serving_db.py checks both engines agree.
+    """
+    suffixes = yaml.safe_load((ROOT / "transform" / "dbt_project.yml").read_text())["vars"]["street_suffixes"]
+    for word in [*suffixes, *suffixes.values()]:
+        assert re.fullmatch(r"[A-Z]+", word), word  # safe to inline into SQL
+    whens = "\n".join(
+        f"        when '{variant}' then regexp_replace(t, ' [A-Z]+$', ' {canonical}')"
+        for variant, canonical in suffixes.items())
+    return f"""
+create function {schema}.norm_street(s text) returns text
+language sql immutable parallel safe as $$
+    select case substring(t from ' ([A-Z]+)$')
+{whens}
+        else t end
+    from (select nullif(trim(regexp_replace(regexp_replace(
+              upper(coalesce(s, '')), '[^A-Z0-9 ]', ' ', 'g'), '\\s+', ' ', 'g')), '') as t) cleaned
+$$"""
+
+
 def create_indexes(cur: psycopg.Cursor, spec: dict) -> None:
     table = spec["name"]
     for i, cols in enumerate(spec.get("indexes", [])):
@@ -226,6 +253,8 @@ def main() -> None:
             create_indexes(cur, spec)
             counts[spec["name"]] = n
             print(f"  {spec['name']:16s} {n:>9,} rows")
+
+        cur.execute(norm_street_sql("app_next"))  # moves with the schema in the swap
 
         if counts["lots"] < args.min_lots:
             raise SystemExit(f"Only {counts['lots']:,} buildings (minimum {args.min_lots:,}). Not publishing.")

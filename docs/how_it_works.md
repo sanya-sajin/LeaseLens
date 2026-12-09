@@ -79,6 +79,16 @@ The tables the app reads:
 - The connection string is a GitHub secret (`SUPABASE_DB_URL`). Locally it goes in `.env`, which git ignores.
 - The website logs in as **`web_reader`** (`sql/web_reader.sql`, run once by hand): read-only, can see only `app` and `meta`, 5-second query limit, at most 20 connections. Because each load creates brand-new tables, the load script re-grants read access inside the same swap transaction.
 
+## 7c. The website: `web/`
+- **Next.js** (App Router) renders pages on the server. A page is a React component that can `await` a database query directly; the browser receives finished HTML, not data plus code to fetch it.
+- **One door to the database:** `web/src/lib/db.ts` connects with the `postgres` driver as `web_reader`, through Supabase's **transaction pooler**. The file imports `server-only`, so the build fails if browser code ever imports it.
+- **Every query is in `web/src/lib/queries.ts`** and starts with `"use cache"` + `cacheLife("hours")`: Next.js keeps each result (keyed by its arguments) for up to an hour. Pages ship a static shell instantly and stream the rest (*Cache Components*).
+- **Search:** `src/lib/address.ts` finds the address inside pasted text (a TypeScript port of `leaselens/address.py`, with the same test cases). Postgres cleans the street with `app.norm_street()`, which the load script **generates from the same suffix list in `dbt_project.yml`** that DuckDB uses, and a test checks the two engines agree. The house number must match exactly; the street can be exact, a prefix (still typing) or a close spelling (the `%` trigram operator, served by the `pg_trgm` index).
+- **The search box** is an ARIA *combobox*: suggestions as you type, arrow keys, Enter, Escape, and a screen-reader-friendly list. Without JavaScript it's still a form that submits to `/search`.
+- **The building report** turns numbers into a sentence (`src/lib/verdict.ts`, unit tested) and shows the peer standing.
+- **Design tokens** (every color, light and dark, and both fonts) live in `src/app/globals.css`. The plan behind them is in `docs/site_design.md`.
+- **CI** builds the site against the sample data in a throwaway Postgres, logged in as `web_reader`, and runs `scripts/smoke.mjs`: home page, exact search, a typo plus listing text, a building report, a 404.
+
 ## 8. Testing at three levels
 1. **Data tests** (dbt): rules about the data itself.
 2. **Unit tests** (pytest): address parsing and question rules.

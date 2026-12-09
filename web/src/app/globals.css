@@ -1,0 +1,158 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+  LeaseLens design tokens (docs/site_design.md, decision #14).
+  Every color is defined ONCE here, for light and dark. Components use the
+  token names (bg-slate, text-muted-foreground, bg-more...), never raw hex.
+
+  Dark mode follows the visitor's system setting (no toggle).
+*/
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-schibsted), var(--font-public-sans), ui-sans-serif, sans-serif;
+
+  /* brand + data colors */
+  --color-slate: var(--slate);
+  --color-slate-foreground: var(--slate-foreground);
+  --color-slate-muted: var(--slate-muted);
+  --color-brick: var(--brick);
+  --color-more: var(--more);
+  --color-fewer: var(--fewer);
+  --color-typical: var(--typical);
+
+  /* shadcn's semantic names, mapped onto the palette */
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  --background: #ffffff;
+  --foreground: #141a21;          /* ink */
+  --card: #ffffff;
+  --card-foreground: #141a21;
+  --popover: #ffffff;
+  --popover-foreground: #141a21;
+  --muted: #f3f5f7;
+  --muted-foreground: #5b6470;    /* 5.9:1 on white */
+  --border: #e3e6ea;
+  --input: #c9ced5;
+  --ring: #1e2b37;
+
+  --slate: #1e2b37;               /* Boston slate roofs: the dominant field */
+  --slate-foreground: #f4f6f8;
+  --slate-muted: #aab6c2;         /* secondary text on slate, 7:1 */
+  --brick: #b5432a;               /* brand accent */
+  --more: #c4421f;                /* "more issues than peers" pole (validated) */
+  --fewer: #00909a;               /* "fewer issues" pole (validated) */
+  --typical: #9aa1a9;             /* neutral midpoint */
+
+  --primary: #1e2b37;
+  --primary-foreground: #f4f6f8;
+  --secondary: #f3f5f7;
+  --secondary-foreground: #141a21;
+  --accent: #eef1f4;
+  --accent-foreground: #141a21;
+  --destructive: #b42318;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1419;
+    --foreground: #e9edf1;
+    --card: #151c23;
+    --card-foreground: #e9edf1;
+    --popover: #151c23;
+    --popover-foreground: #e9edf1;
+    --muted: #1a222b;
+    --muted-foreground: #9aa6b2;
+    --border: #26313c;
+    --input: #3a4652;
+    --ring: #aab6c2;
+
+    --slate: #16202a;
+    --slate-foreground: #f4f6f8;
+    --slate-muted: #9fb0bf;
+    --brick: #e4775c;
+    --more: #e8694a;
+    --fewer: #2fb0b6;
+    --typical: #6b7580;
+
+    --primary: #e9edf1;
+    --primary-foreground: #0f1419;
+    --secondary: #1a222b;
+    --secondary-foreground: #e9edf1;
+    --accent: #1f2932;
+    --accent-foreground: #e9edf1;
+    --destructive: #f97066;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 16.5px;
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Page gutters and the max content width, shared by every band. */
+@utility band {
+  padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px));
+  padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px));
+}
+@utility measure {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 1200px;
+}
