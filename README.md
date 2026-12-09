@@ -7,9 +7,9 @@
 [![ci](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml/badge.svg)](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml)
 
 **🔗 Live:** [sanya-sajin.github.io/LeaseLens](https://sanya-sajin.github.io/LeaseLens/): the pipeline's status page, rebuilt every night from real City of Boston data · [data model & lineage (dbt docs)](https://sanya-sajin.github.io/LeaseLens/dbt/)
-**🚧 In progress:** the renter-facing website (Next.js on Vercel), reading from the Postgres database this pipeline already publishes to.
+**🚧 In progress:** the renter-facing website in [`web/`](web/) (Next.js on Vercel). Its design system, typo-tolerant search and first building report are built and tested in CI against a real Postgres; the public link comes next.
 
-`Python` · `SQL` · `dbt` · `DuckDB` · `Postgres (Supabase)` · `GitHub Actions` · `pytest` · *next:* `Next.js` · `Vercel`
+`Python` · `SQL` · `dbt` · `DuckDB` · `Postgres (Supabase)` · `GitHub Actions` · `pytest` · `TypeScript` · `Next.js` · `Tailwind` · `Vercel`
 
 ---
 
@@ -36,8 +36,9 @@ All of that is public. It's just spread across separate city datasets that were 
 | **Violations matched to a building** | **98.9%** (94.8% by the city's own address ID, the rest by address matching) |
 | **Housing 311 complaints matched** | **98.0%**, up from 96.6% after a tie-break rule ([decision #10](docs/decisions.md)) that recovered 3,395 complaints |
 | **Owner networks** | 6,647 networks that tie together 2+ differently named owners, covering 32K parcels |
-| **Quality gate** | 15 dbt models, 24 data tests, a schema-drift check and 21 pytest tests, all of which must pass before anything is published |
+| **Quality gate** | 15 dbt models, 25 data tests, a schema-drift check and 28 pytest tests, all of which must pass before anything is published; the website is built and smoke-tested against a test database on every push |
 | **Serving database** | ~1.1M rows across 6 tables in Postgres, swapped in atomically every night |
+| **Buildings ranked** | 78,797 against buildings of the same type; 3,463 landlords ([decision #12](docs/decisions.md)) |
 
 ## Architecture
 
@@ -55,7 +56,7 @@ flowchart LR
     DBT --> GATE{24 data<br/>tests}
     GATE -->|all pass| PG[(Postgres on Supabase<br/>atomic schema swap)]
     GATE -->|all pass| PAGE[Status page + dbt docs<br/>GitHub Pages]
-    PG --> WEB[Next.js site on Vercel<br/><i>in progress</i>]
+    PG -->|read-only login| WEB[Next.js site on Vercel<br/><i>in progress</i>]
 ```
 
 All of it runs **every night in GitHub Actions** ([`nightly.yml`](.github/workflows/nightly.yml)). Each step only runs if the one before it succeeded, so if the city renames a column or a test fails, nothing is published and the site keeps the last good data.
@@ -67,7 +68,8 @@ All of it runs **every night in GitHub Actions** ([`nightly.yml`](.github/workfl
 | **Transform** | dbt, DuckDB | Staging views cast and clean; intermediate models build the address index, match records to buildings and resolve owner networks; marts are the tables the app reads. |
 | **Quality gate** | dbt tests, pytest | Uniqueness, accepted values, match-rate floors, and singular tests that check a matching rule did what it claims. |
 | **Serving** | Postgres (Supabase), psycopg | Copies the marts with `COPY`, builds indexes (including a **trigram index** for typo-tolerant search), and swaps the new schema in **inside one transaction**. |
-| **CI** | GitHub Actions | On every push: generates fake data, builds the whole pipeline, publishes it to a throwaway Postgres 17, and runs every test against it. |
+| **Site** | Next.js, TypeScript, Tailwind, shadcn/ui | Server-rendered pages that query Postgres through a **read-only login**; typo-tolerant search with `pg_trgm`; every query cached for an hour, since the data changes nightly. |
+| **CI** | GitHub Actions | On every push: generates fake data, builds the whole pipeline, publishes it to a throwaway Postgres 17, runs every test against it, then builds the website and smoke-tests search and a building report. |
 
 ## The interesting problems
 
@@ -89,6 +91,12 @@ The site reads from Postgres, not the warehouse: DuckDB is great for building, P
 **4. Being honest about the data.**
 A ranking built on 311 complaints partly measures *who complains*, not just building condition. So buildings are ranked **as a percentile among buildings of the same type**, because the city's tax file has unit counts only for condo buildings, and the report always shows the underlying records. See [what it can't tell you](#what-it-cant-tell-you).
 
+**5. Privacy by design.**
+The tax records name every owner, including private people. LeaseLens only names companies, business trusts and institutions ([decision #11](docs/decisions.md)), and it applies that rule *before* the data leaves the warehouse, so a private name never reaches the database the website reads. A data test fails the build if one ever would.
+
+**6. One cleanup rule, two databases.**
+The street-name rules ("Street" → "ST") live in one list in the dbt project. The pipeline runs them in DuckDB; the load script generates the same function for Postgres, so the website cleans a typed address exactly like the pipeline cleaned the city's records. A test feeds both engines tricky inputs and fails if they ever disagree.
+
 ## Design decisions
 
 Every choice that changes what the data means is written down with the options and trade-offs in [`docs/decisions.md`](docs/decisions.md). A few:
@@ -101,6 +109,9 @@ Every choice that changes what the data means is written down with the options a
 | 6 | Owner networks via shared mailing address, skipping hubs | Links one landlord's LLCs without merging strangers who share a law firm. |
 | 9 | Warehouse → serving split, behind a quality gate | DuckDB builds, Postgres serves, and only tested data crosses over. |
 | 10 | Break ambiguous-address ties with the lot's own tax record | +3,395 complaints matched, measured before merging, guarded by a test. |
+| 11 | Name only companies and institutions as owners | Privacy by design: private names never reach the serving database. |
+| 12 | Rank each building against buildings of the same type | The tax file has no unit counts outside condos; no guessed numbers. |
+| 13 | The site reads Postgres server-side, through a read-only login | No credentials in the browser; a leaked password can't change anything. |
 
 ## Repo tour
 
@@ -115,6 +126,8 @@ transform/             dbt project (DuckDB)
   tests/                 singular data tests
 scripts/               sample-data generator, exports, Postgres load, status-page build
 pages/                 the live status page (static HTML + nightly stats.json)
+sql/                   the website's read-only database login
+web/                   the website: Next.js + TypeScript (see web/README.md)
 leaselens/             Python used by the app: address parsing, search, tour questions
 app/                   Streamlit prototype
 tests/                 pytest: unit, end-to-end on sample data, serving database
@@ -134,6 +147,8 @@ make app        # the prototype at http://localhost:8501
 make all        # the real thing: download city data, check, build + test, export
 make publish    # copy the app tables to Postgres (needs DATABASE_URL, see .env.example)
 make docs       # dbt's documentation site with the lineage graph
+
+cd web && npm install && npm run dev   # the website (needs web/.env.local, see web/README.md)
 ```
 
 ## What it can't tell you
@@ -153,7 +168,8 @@ make docs       # dbt's documentation site with the lineage graph
 - [x] Nightly pipeline in GitHub Actions, publishing only when every check passes
 - [x] Serving layer: Postgres on Supabase with an atomic swap and typo-tolerant search
 - [x] Live status page and dbt docs on GitHub Pages
-- [ ] **Website v1** (Next.js on Vercel): search, building report, landlord page *(in progress)*
+- [x] Website foundation: design system, typo-tolerant search, first building report, CI smoke tests
+- [ ] **Website v1 live** (Vercel): full building report with the record timeline, landlord page *(in progress)*
 - [ ] Compare view with a shareable link, link-preview images per building
 - [ ] Hand-check the largest owner networks against the state corporations registry
 - [ ] Model: predict which buildings will get new violations next year, validated on held-out years

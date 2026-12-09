@@ -10,6 +10,8 @@ This is the hub for everything about the project: what it is, how it fits togeth
 | [`docs/how_it_works.md`](how_it_works.md) | follow one record from the city's website to the screen, file by file |
 | [`docs/decisions.md`](decisions.md) | know *why* something is the way it is (full reasoning and trade-offs) |
 | [`docs/data_sources.md`](data_sources.md) | know what each city dataset contains, its quirks, and its caveats |
+| [`docs/site_design.md`](site_design.md) | see how the website should look and behave, and why |
+| [`docs/deep_dive.md`](deep_dive.md) | study the whole project end to end, with the questions you'll be asked |
 
 ---
 
@@ -36,7 +38,7 @@ data/raw/*.parquet
 data/warehouse.duckdb ──export──▶ data/app.duckdb
    │  make publish               COPY into Postgres side schema `app_next`, check, swap in for `app` atomically
    ▼
-Postgres on Supabase  ──▶  Next.js site on Vercel (in progress)
+Postgres on Supabase  ──read-only login──▶  Next.js site (web/, going live on Vercel next)
    │  make site                  status page + dbt docs ──▶ GitHub Pages (sanya-sajin.github.io/LeaseLens)
 ```
 
@@ -48,7 +50,7 @@ If any step fails, the later ones don't run: the database and the status page ke
 | Transform | dbt + DuckDB | Clean, match addresses to buildings, link owners, aggregate |
 | Quality | dbt tests + pytest + CI | Prove the data and code are right on every change |
 | Serving | Postgres on Supabase | Answer the website's many small queries fast |
-| Site | Next.js on Vercel *(planned)* | Search, building report, landlord page, compare |
+| Site | Next.js + TypeScript on Vercel *(foundation built)* | Search, building report, landlord page, compare |
 | Orchestration | GitHub Actions | CI on every push; nightly pipeline with a quality gate |
 | Public page | GitHub Pages | Live pipeline status + dbt docs, rebuilt nightly |
 
@@ -67,7 +69,11 @@ Update these whenever they change. Interviewers love specific numbers.
 | 311 requests downloaded / housing-related | ~1.36M / 246,535 (2022 to Nov 2026) | Dec 9, 2026 |
 | Violations matched to a building | **98.9%** (94.8% via the city's own address ID) | Dec 9, 2026 |
 | Housing 311 requests matched | **98.0%** (was 96.6% before decision #10) | Dec 9, 2026 |
-| Full real build | 15 models + 24 data tests, ~55 s | Dec 9, 2026 |
+| Full real build | 15 models + 25 data tests, ~55 s | Dec 9, 2026 |
+| Python tests / site unit tests / site smoke checks | 28 / 15 / 5 | Dec 9, 2026 |
+| Parcels whose owner is named (companies, institutions) | 36,652 of 173,413 | Dec 9, 2026 |
+| Buildings ranked against their type / landlords ranked | 78,797 / 3,463 | Dec 9, 2026 |
+| Rows published to Postgres nightly | 1,083,856 in ~30 s | Dec 9, 2026 |
 | App database | 39.6 MB | Dec 9, 2026 |
 
 ---
@@ -90,6 +96,8 @@ Full reasoning is in [`decisions.md`](decisions.md). Here's the one-liner for ea
 | 10 | Ambiguous address → pick the lot whose own tax record has that address | Uses the city's own records to break ties; +3,395 complaints matched, low risk |
 | 11 | Name only companies, business trusts and institutions; others are "Individual owner" | Privacy by design: private names never reach the serving database, but owners' track records still show |
 | 12 | Rank each building against buildings of the same type | The tax file has no unit counts outside condos; "vs. other three-family homes" needs no guessing and is easy to explain |
+| 13 | The site queries Postgres server-side only, through the transaction pooler, in the same region; `norm_street()` is generated for Postgres from the same dbt list | No credentials in the browser, fast pages, and address cleanup still has one source of truth |
+| 14 | Design: every building gets a "file" (address as title, verdict sentence, record strip, peer standing) | Feels like a trustworthy public record; answers "should I worry?" in five seconds |
 
 **Open decisions:**
 - None right now.
@@ -126,6 +134,16 @@ Each one points to where it lives in the code. Tick them off as you get comforta
 - [ ] **Fuzzy matching:** trigram / edit distance for typos ("Hemmenway")
 - [ ] **Measurement bias:** why 311 counts aren't a pure measure of building condition
 - [ ] **Testing a matching rule:** measure the effect on real data, guard it with a data test, and plant a known case in the sample data
+- [ ] **Privacy by design:** filter private names in the marts, so the serving database never receives them, and fail the build if one slips through (decision #11)
+- [ ] **Partitioned window functions:** `percent_rank() over (partition by building_type ...)` ranks within peer groups (decision #12)
+
+**Web**
+- [ ] **Server components:** the page queries the database on the server and sends finished HTML (`web/src/app/`)
+- [ ] **Caching:** `"use cache"` + `cacheLife("hours")`, and why an hour is safe for data that changes nightly (`web/src/lib/queries.ts`)
+- [ ] **Connection pooling:** why serverless functions use the transaction pooler, and why prepared statements must be off (`web/src/lib/db.ts`)
+- [ ] **One rule, two engines:** `norm_street()` generated for Postgres from the dbt list, with a parity test (decision #13)
+- [ ] **Accessibility:** an ARIA combobox, text equivalents for every graphic, color never the only signal (`web/src/components/search-box.tsx`)
+- [ ] **Design tokens:** one definition per color, light and dark (`web/src/app/globals.css`)
 
 ---
 
@@ -167,6 +185,22 @@ Newest at the bottom. Each entry: what we did, what went wrong, what you learned
 
 ---
 
+### Dec 9, 2026 (afternoon and evening): serving layer, privacy, ranking, the site's foundation
+**Did:**
+- **Serving layer** ([#4](https://github.com/sanya-sajin/LeaseLens/pull/4)): `make publish` copies the marts into Postgres on Supabase with `COPY`, builds indexes (one trigram index for typos), checks row counts, and swaps schemas in one transaction. The nightly GitHub Action runs ingest → check → build → publish → status page.
+- **Live status page and README rewrite** ([#5](https://github.com/sanya-sajin/LeaseLens/pull/5)): sanya-sajin.github.io/LeaseLens shows last night's numbers and the dbt docs.
+- **Incident:** a password containing `@` broke the connection string, and the driver's error printed part of it in a public CI log. Fixed by percent-encoding the password, never printing driver errors, rotating the password and deleting the log.
+- **Decision #11** ([#6](https://github.com/sanya-sajin/LeaseLens/pull/6)): only companies and institutions are named; private names never leave the warehouse.
+- **Decision #12** ([#7](https://github.com/sanya-sajin/LeaseLens/pull/7)): the tax file has unit counts only for condos (checked FY2025 too), so buildings are ranked against their own type. Ranked buildings went from 10,906 to 78,797.
+- **Read-only login** ([#8](https://github.com/sanya-sajin/LeaseLens/pull/8)): `web_reader`, re-granted after every nightly swap; CI proves it can read but not write.
+- **The site's foundation:** design plan (`site_design.md`, decision #14), Next.js app in `web/`, design tokens, typo-tolerant search, first building report, CI smoke tests (decision #13).
+
+**Lessons:**
+- **Error messages can leak secrets.** Treat a driver's error text like data you don't control.
+- **Grants belong to tables.** If you rebuild tables, you have to re-grant, or the next load locks the website out.
+- **Check the data before designing the metric.** "Per unit" sounded right until the unit column turned out to be empty for 87% of buildings.
+- **Privacy is easiest at the source.** Filtering before the serving layer means the website can't leak what it never receives.
+
 ## 7. Interview prep
 
 Questions you should be able to answer from this project. Draft your own answer, then check it against the docs.
@@ -179,3 +213,7 @@ Questions you should be able to answer from this project. Draft your own answer,
 6. How would you know if tomorrow's data is bad before users see it? *(quality gate)*
 7. Your ranking uses 311 complaints. What's the bias, and how would you check whether the score means anything? *(violation-prediction model)*
 8. What would you do differently at 100× the data?
+9. Why does the website read Postgres and not the warehouse? Why a separate read-only login? *(decisions #9, #13)*
+10. How do you stop the website and the pipeline from cleaning addresses differently? *(generated function + parity test)*
+11. How did you decide which owner names to show? What does the rule get wrong? *(decision #11)*
+12. A secret leaked into a CI log. What did you do? *(rotate, delete, fix the cause, never print driver errors)*

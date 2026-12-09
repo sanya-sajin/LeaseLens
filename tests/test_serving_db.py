@@ -74,3 +74,22 @@ def test_web_reader_reads_but_cannot_write():
         conn.commit()  # (the setting applies from the next transaction)
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             cur.execute("delete from lots")  # ...it has no write privilege
+
+
+TRICKY_STREETS = [
+    "Hemenway Street", "hemenway st.", "COMMONWEALTH AVENUE", "Commonwealth Av",
+    "E Broadway", "Broadway", "Mass. Ave", "Parker Hill Ave", "St. Botolph Street",
+    "  Beacon   St  ", "Melnea Cass Boulevard", "Peterborough Streets", "", None,
+    "Harbor Point Blv", "O'Connell Way", "Park", "1st Street", "Fid Kennedy Avenue Apt 3",
+]
+
+
+def test_postgres_norm_street_matches_duckdb(cur):
+    # Decision #13: two engines run the same street rules; this keeps them identical.
+    import duckdb
+    from pathlib import Path
+    duck = duckdb.connect(str(Path(__file__).parent.parent / "data_sample" / "app.duckdb"), read_only=True)
+    for street in TRICKY_STREETS:
+        want = duck.execute("select norm_street(?)", [street]).fetchall()[0][0]
+        cur.execute("select app.norm_street(%s)", [street])
+        assert cur.fetchone()[0] == want, street
