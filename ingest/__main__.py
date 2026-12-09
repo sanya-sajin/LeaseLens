@@ -177,6 +177,7 @@ def check() -> int:
         files = sorted((RAW / name).glob("*.parquet"))
         if not files:
             print(f"{name:18s} not downloaded yet")
+            problems += 1  # a missing source must stop the nightly run, not slip through
             continue
         for f in files:
             cols = {r[0] for r in con.sql(f"describe select * from read_parquet('{f}')").fetchall()}
