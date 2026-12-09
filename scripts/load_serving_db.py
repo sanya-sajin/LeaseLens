@@ -12,6 +12,8 @@ How a load works (a "blue/green" swap):
   3. In ONE transaction, rename `app` -> `app_old` and `app_next` -> `app`.
      Readers see either the old data or the new data, never half of each.
   4. Record the run in `meta.load_runs` (kept across loads).
+  5. Re-grant read access to the website's login (`web_reader`, see
+     sql/web_reader.sql): the new `app` schema starts with no grants.
 
 Usage:
     python scripts/load_serving_db.py                     # data/app.duckdb -> $DATABASE_URL
@@ -172,6 +174,24 @@ def create_indexes(cur: psycopg.Cursor, spec: dict) -> None:
     cur.execute(f"analyze app_next.{table}")  # refresh the planner's statistics
 
 
+READER_ROLE = "web_reader"  # the website's read-only login (sql/web_reader.sql)
+
+
+def grant_readers(cur: psycopg.Cursor) -> None:
+    """Give the website's login read access to the freshly swapped-in schema.
+
+    Grants belong to objects, and every load creates brand-new tables, so the
+    grants have to be repeated each time. Skipped if the role doesn't exist yet.
+    """
+    cur.execute("select 1 from pg_roles where rolname = %s", [READER_ROLE])
+    if not cur.fetchone():
+        print(f"  (role {READER_ROLE} not found: skipping grants)")
+        return
+    cur.execute(f"grant usage on schema app, meta to {READER_ROLE}")
+    cur.execute(f"grant select on all tables in schema app to {READER_ROLE}")
+    cur.execute(f"grant select on meta.load_runs to {READER_ROLE}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", default="data")
@@ -234,6 +254,8 @@ def main() -> None:
             [datetime.now(timezone.utc), git_sha(), args.data_dir, json.dumps(counts),
              round(time.monotonic() - started, 1)],
         )
+        # Same transaction as the swap: the site never sees the new schema without access.
+        grant_readers(cur)
 
     print(f"Published {sum(counts.values()):,} rows to schema `app` in {time.monotonic() - started:.0f} s")
 

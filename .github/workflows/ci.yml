@@ -24,6 +24,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
+      WEB_READER_PASSWORD: ci-reader
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,6 +34,11 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Build sample data + dbt models + data tests
         run: make sample
+      - name: Create the website's read-only login (same SQL as production)
+        run: |
+          psql "$DATABASE_URL" -c "create schema app; create schema meta; create table meta.load_runs (loaded_at timestamptz)"
+          sed "s/CHANGE_ME/$WEB_READER_PASSWORD/" sql/web_reader.sql | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
+          psql "$DATABASE_URL" -c "drop schema app; drop table meta.load_runs"
       - name: Publish sample data to Postgres
         run: python scripts/load_serving_db.py --data-dir data_sample --min-lots 1
       - name: Build the status page from sample data

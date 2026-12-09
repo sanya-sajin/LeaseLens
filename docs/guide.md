@@ -111,6 +111,7 @@ Each one points to where it lives in the code. Tick them off as you get comforta
 - [ ] **Schema drift:** what broke on the first real run and how `make check` catches it (see the build log for Dec 9)
 - [ ] **Data quality gate:** only publish when every check passes: `.github/workflows/nightly.yml`
 - [ ] **Serving layer:** why the website reads from Postgres, not the warehouse; blue/green schema swap in one transaction: `scripts/load_serving_db.py`
+- [ ] **Least privilege:** the website gets its own read-only database login, so a leaked password can't change anything; grants belong to tables, so they're repeated after every rebuild: `sql/web_reader.sql`
 - [ ] **Indexes and `EXPLAIN`:** why a lookup by `lot_id` is instant, and what a trigram (`pg_trgm`) index does for typos
 - [ ] **Secrets:** why the database URL lives in a GitHub secret / git-ignored `.env`, never in code or logs
 - [ ] **CI/CD:** GitHub Actions runs the whole pipeline on fake data for every push
