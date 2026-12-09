@@ -19,7 +19,7 @@ My friends and I are moving into our first apartment together in May, on a tight
 
 All of that is public. It's just spread across separate city datasets that were never designed to be joined, and no renter is going to cross-reference them by hand. So I'm building the tool I wanted: **paste an address (or a whole listing) and get one report.**
 
-- **The building's record:** code violations and housing-related 311 complaints, grouped into heat, pests, mold/leaks, fire safety, structural and more, and ranked per unit against every residential building in Boston.
+- **The building's record:** code violations and housing-related 311 complaints, grouped into heat, pests, mold/leaks, fire safety, structural and more, and ranked against Boston buildings of the same type (three-family homes vs. three-family homes).
 - **Who owns it, really:** landlords often hold each building in a separate LLC. LeaseLens links owners that share a tax-bill mailing address into one *owner network*, and shows that landlord's whole portfolio and track record.
 - **Questions to ask on the tour,** generated from the evidence. Example: *"How is the unit heated, and what was fixed after the heat complaints?" (5 heat-related records, in 2 different winters).*
 - **Compare** a few places side by side, with a link you can send to the group chat.
@@ -87,7 +87,7 @@ Owners that share a tax-bill mailing address are linked, and the connected compo
 The site reads from Postgres, not the warehouse: DuckDB is great for building, Postgres for many small concurrent reads. The [load script](scripts/load_serving_db.py) builds every table in a side schema, checks row counts against DuckDB and a minimum number of buildings, then renames schemas inside one transaction. Readers see the old data or the new data, never half of each. Every load is logged in `meta.load_runs`.
 
 **4. Being honest about the data.**
-A ranking built on 311 complaints partly measures *who complains*, not just building condition. So buildings are ranked **per unit, as a percentile among residential buildings**, and the report always shows the underlying records. See [what it can't tell you](#what-it-cant-tell-you).
+A ranking built on 311 complaints partly measures *who complains*, not just building condition. So buildings are ranked **as a percentile among buildings of the same type**, because the city's tax file has unit counts only for condo buildings, and the report always shows the underlying records. See [what it can't tell you](#what-it-cant-tell-you).
 
 ## Design decisions
 

@@ -98,14 +98,15 @@ def show_report(lot_id: str, unit_pid: str | None) -> None:
     st.header(lot["address"])
     facts = [lot.get("neighborhood"), f"built {lot['year_built']}" if lot.get("year_built") else None,
              (f"{lot['res_units']} unit" + ("s" if lot["res_units"] != 1 else "")) if lot.get("res_units") else None,
-             "condo building" if lot["is_condo"] else (lot.get("land_use_desc") or "").capitalize() or None]
+             lot.get("building_type") or (lot.get("land_use_desc") or "").capitalize() or None]
     st.caption(" · ".join(str(f) for f in facts if f))
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Vs. other Boston buildings",
+    peer = (lot.get("building_type") or "building").lower()
+    c1.metric(f"Vs. other Boston {peer}s" if lot.get("building_type") else "Vs. similar buildings",
               pct_text(lot.get("issue_percentile"), lot["violations_recent"] + lot["requests_recent"]),
-              help="Violations + housing 311 requests per unit in recent years, ranked against all "
-                   "residential buildings in Boston.")
+              help=f"Violations + housing 311 requests in the last {RECENT_YEARS} years, ranked against "
+                   "Boston buildings of the same type (condo buildings: per unit).")
     c2.metric("Open violations", int(lot["violations_open"]))
     c3.metric(f"Housing 311 requests ({RECENT_YEARS} yrs)", int(lot["requests_recent"]))
     c4.metric("Winters with heat complaints", int(lot["winters_with_heat_complaints"]))
@@ -150,11 +151,12 @@ def show_report(lot_id: str, unit_pid: str | None) -> None:
         if landlord:
             with st.container(border=True):
                 st.markdown(f"**Owner network: {landlord['network_name']}**")
-                st.markdown(f"{int(landlord['n_buildings'])} buildings · {int(landlord['res_units'])} units · "
+                st.markdown(f"{int(landlord['n_buildings'])} buildings · "
                             f"{int(landlord['n_owner_names'])} owner name(s)")
                 if landlord.get("landlord_issue_percentile") is not None and not pd.isna(landlord["landlord_issue_percentile"]):
-                    st.markdown(f"Issues per unit: **{pct_text(landlord['landlord_issue_percentile'])}** "
-                                f"of Boston landlords ({landlord['issues_per_10_units']:.1f} per 10 units)")
+                    st.markdown(f"Their buildings vs. comparable buildings: "
+                                f"**{pct_text(landlord['landlord_issue_percentile'])}** on average "
+                                f"({int(landlord['n_ranked_buildings'])} buildings ranked)")
                 # Decision #11: only public (company/institution) names are listed;
                 # private individuals appear as a count.
                 names = landlord.get("owner_names")
@@ -166,7 +168,7 @@ def show_report(lot_id: str, unit_pid: str | None) -> None:
                             st.caption(f"Plus {n_people} individual owner name(s), not shown.")
                         if isinstance(landlord.get("shared_mailing_addresses"), str):
                             st.caption(f"Linked by shared tax-bill mailing address: {landlord['shared_mailing_addresses']}")
-                port = q("""select l.address, l.neighborhood, l.res_units, l.violations_open, l.violations_recent,
+                port = q("""select l.address, l.neighborhood, l.building_type, l.violations_open, l.violations_recent,
                                    l.requests_recent, l.issue_percentile
                             from mart_lots l where l.network_id = ? and not l.is_condo
                             order by l.issue_percentile desc nulls last""", [landlord["network_id"]])
@@ -218,8 +220,8 @@ with tab_check:
 with tab_landlord:
     name = st.text_input("Owner or LLC name (from a lease, listing or the report)")
     if name:
-        hits = q("""select network_id, network_name, n_buildings, res_units, n_owner_names,
-                           issues_per_10_units, landlord_issue_percentile
+        hits = q("""select network_id, network_name, n_buildings, n_ranked_buildings, n_owner_names,
+                           landlord_issue_percentile
                     from mart_owner_networks
                     where owner_names ilike '%' || ? || '%'
                     order by n_buildings desc limit 25""", [name.strip()])
@@ -229,7 +231,7 @@ with tab_landlord:
             st.dataframe(hits.drop(columns=["network_id"]), hide_index=True, width="stretch")
             pick = st.selectbox("Show buildings for", hits["network_id"],
                                 format_func=lambda n: hits.set_index("network_id").loc[n, "network_name"])
-            st.dataframe(q("""select address, neighborhood, res_units, violations_open, violations_recent,
+            st.dataframe(q("""select address, neighborhood, building_type, violations_open, violations_recent,
                                      requests_recent, issue_percentile
                               from mart_lots where network_id = ? and not is_condo
                               order by issue_percentile desc nulls last""", [pick]),
@@ -253,12 +255,12 @@ with tab_compare:
                 "Rent": item["rent"],
                 "Per person": round(item["rent"] / people) if item["rent"] else None,
                 "Beds": item["beds"],
-                "Building vs city": pct_text(lot.get("issue_percentile"),
+                "Building vs similar": pct_text(lot.get("issue_percentile"),
                                              lot["violations_recent"] + lot["requests_recent"]),
                 "Open violations": lot["violations_open"],
                 "Heat issues": lot["viol_heat_recent"] + lot["req_heat_recent"],
                 "Pest issues": lot["viol_pests_recent"] + lot["req_pests_recent"],
-                "Landlord vs city": pct_text(ll.get("landlord_issue_percentile")) if ll else "n/a",
+                "Landlord vs similar": pct_text(ll.get("landlord_issue_percentile")) if ll else "n/a",
                 "Link": item["link"],
             })
         df = pd.DataFrame(rows)

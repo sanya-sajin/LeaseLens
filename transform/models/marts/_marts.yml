@@ -4,11 +4,16 @@ models:
   - name: mart_lots
     description: >
       One row per lot (building) with ownership, violation and 311 counts by
-      category, and issue_percentile (0 = cleanest, 1 = worst) among
-      residential buildings. "Recent" = last `recent_years` years.
+      category, and issue_percentile (0 = fewest issues, 1 = most) among
+      buildings of the same building_type (decision #12). "Recent" = last
+      `recent_years` years.
     columns:
       - name: lot_id
         data_tests: [unique, not_null]
+      - name: building_type
+        description: Peer group for ranking, from the land-use code (vars.building_types); null = not ranked.
+      - name: peer_group_size
+        description: How many buildings share this building_type.
       - name: issue_percentile
         data_tests:
           - dbt_utils_free_between:

@@ -72,6 +72,23 @@ vars:
                    REALTY, PROPERTIES, HOLDINGS, MANAGEMENT, MGMT, ASSOCIATES, PARTNERS,
                    GROUP, INVESTMENTS, CAPITAL, VENTURES, DEVELOPMENT, NOMINEE]
 
+  # Decision #12: buildings are ranked against others of the same type, because
+  # the city's assessment file has unit counts only for condo buildings.
+  # Land-use description -> building type. Unlisted land uses aren't ranked.
+  building_types:
+    SINGLE FAM DWELLING: Single-family home
+    TWO-FAM DWELLING: Two-family home
+    THREE-FAM DWELLING: Three-family home
+    APT 4-6 UNITS: Apartment building (4-6 units)
+    APT 7-30 UNITS: Apartment building (7+ units)
+    APT 31-99 UNITS: Apartment building (7+ units)
+    APT 100+ UNITS: Apartment building (7+ units)
+    SUBSD HOUSING S- 8: Subsidized housing
+    BOS HOUSING AUTHOR: Public housing
+    RES /COMMERCIAL USE: Mixed residential/commercial
+  # Types with fewer buildings than this get no percentile (too few to compare).
+  min_peer_group: 10
+
   # Decision #11: which owner NAMES are shown. Only companies, business
   # trusts and institutions; everyone else becomes "Individual owner".
   # A name is shown if it contains a public-owner word and no personal-trust word.

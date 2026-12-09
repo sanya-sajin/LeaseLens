@@ -50,7 +50,9 @@ portfolio as (
         sum(requests_recent)                    as requests_recent,
         sum(viol_heat_recent + req_heat_recent) as heat_issues_recent,
         sum(viol_pests_recent + req_pests_recent) as pest_issues_recent,
-        bool_and(owner_occupied)                as all_owner_occupied
+        bool_and(owner_occupied)                as all_owner_occupied,
+        count(issue_percentile)                 as n_ranked_buildings,
+        avg(issue_percentile)                   as avg_building_percentile
     from lots
     where network_id is not null
     group by network_id
@@ -76,14 +78,13 @@ select
     coalesce(p.heat_issues_recent, 0)           as heat_issues_recent,
     coalesce(p.pest_issues_recent, 0)           as pest_issues_recent,
     coalesce(p.all_owner_occupied, false)       as all_owner_occupied,
-    (coalesce(p.violations_recent, 0) + coalesce(p.requests_recent, 0)) * 10.0
-        / greatest(coalesce(p.res_units, 0), 1) as issues_per_10_units,
-    -- compare landlords only with other landlords that rent out 2+ units
-    case when coalesce(p.res_units, 0) >= 2 and not coalesce(p.all_owner_occupied, false) then
-        percent_rank() over (
-            partition by coalesce(p.res_units, 0) >= 2 and not coalesce(p.all_owner_occupied, false)
-            order by (coalesce(p.violations_recent, 0) + coalesce(p.requests_recent, 0)) * 1.0
-                     / greatest(coalesce(p.res_units, 0), 1))
+    coalesce(p.n_ranked_buildings, 0)           as n_ranked_buildings,
+    -- Decision #12: a landlord's score is the average of its buildings' peer
+    -- percentiles (each building vs. buildings of the same type). 0.7 means
+    -- "their buildings typically have more issues than 70% of comparable ones".
+    -- Only for landlords that rent out 2+ ranked buildings.
+    case when p.n_ranked_buildings >= 2 and not coalesce(p.all_owner_occupied, false)
+         then p.avg_building_percentile
     end                                         as landlord_issue_percentile
 from networks n
 left join shown s using (network_id)

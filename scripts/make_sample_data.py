@@ -155,13 +155,16 @@ def build(out: Path) -> None:
                                 zip_code=zipc, mailing_neighborhood=hood, building_id=gis_id, parcel_id=gis_id))
                 sam_counter += 1
         else:
-            lu = "R3" if res_units == 3 else ("R2" if res_units == 2 else ("R1" if res_units == 1 else "A"))
+            # Real FY2026 files give the building type only as a land-use code and
+            # leave res_units blank outside condo buildings, so the sample does too.
+            lu, lu_desc = {1: ("R1", "SINGLE FAM DWELLING"), 2: ("R2", "TWO-FAM DWELLING"),
+                           3: ("R3", "THREE-FAM DWELLING")}.get(res_units, ("R4", "APT 4-6 UNITS"))
             assessment.append({**base, "pid": gis_id, "cm_id": "", "unit_num": "", "lu": lu,
-                               "lu_desc": "RESIDENTIAL", "_owner": owner,
+                               "lu_desc": lu_desc, "_owner": owner,
                                "mail_addressee": "C/O SUNRISE MGMT" if quality == "bad" else "",
                                "mail_street_address": mail[0], "mail_city": mail[1], "mail_state": mail[2],
                                "mail_zip_code": mail[3], "own_occ": "Y" if quality == "normal" else "N",
-                               "res_units": str(res_units), "total_value": str(rng.randint(700, 2200) * 1000)})
+                               "res_units": "", "total_value": str(rng.randint(700, 2200) * 1000)})
         sam.append(dict(sam_address_id=str(sam_counter), full_address=f"{st_num} {street.title()}",
                         street_number=st_num, full_street_name=street.title(), unit="",
                         zip_code=zipc, mailing_neighborhood=hood, building_id=gis_id, parcel_id=gis_id))
