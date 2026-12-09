@@ -10,7 +10,8 @@
 - Never commit data files, `data/`, `data_sample/`, or secrets.
 
 ## Stack
-Python 3.11+ · DuckDB · dbt-core + dbt-duckdb · Streamlit · pytest · GitHub Actions. Versions are pinned in `requirements.txt`.
+Python 3.11+ · DuckDB · dbt-core + dbt-duckdb · pytest · GitHub Actions. Versions are pinned in `requirements.txt`.
+**Planned (decision #9):** Postgres on Supabase as the serving layer · Next.js + Tailwind + shadcn/ui in `web/` on Vercel. Streamlit (`app/`) is the prototype and is removed once the site reaches parity.
 
 ## Layout
 ```
@@ -46,11 +47,15 @@ docs/                     how_it_works.md, decisions.md, data_sources.md
 - Lambdas in DuckDB use `lambda x: ...`, not `x -> ...`.
 
 ## Current status / next tasks
-Pipeline and app are tested end to end **on synthetic data only**. Next, in order:
-1. First real run: `make list`, then `make ingest`, then `make check`. Fix any staging models whose columns don't match (see `docs/data_sources.md` → "Unverified assumptions").
-2. `make build`. Look at `mart_data_freshness` and the unmatched records. Improve matching until 95%+ of violations and 311 records match a building.
-3. Find where post-2024 311 data is published (Boston's new 311 system). Add it to `extra_urls`; the staging model may need a second branch for the new schema.
-4. Review owner networks: the 20 largest, plus a sample around the `max_owners_per_mailing_address` threshold. Spot-check a few in the MA corporations search.
-5. Tune `vars.categories` against the real 311 request types and violation descriptions.
-6. Deploy to Streamlit Community Cloud (ship `data/app.duckdb`; check its size).
-7. Shared shortlist on Google Sheets, then commute times, then a violation-prediction model.
+The real pipeline runs: `make check` passes on all 8 city files and `make build` passes on real data (Dec 9, 2026). Match rates: 98.7% of violations, 96.6% of housing 311 requests. The 2025 and 2026 311 files are in the main dataset, so no `extra_urls` are needed.
+
+Roadmap (decision #9). Work on a branch per step; every PR gets CI and, once `web/` exists, a Vercel preview link.
+- **Phase 0:** commit the real-data fixes, push, PR, CI green.
+- **Phase 1, finish the data:** decide how to resolve addresses that sit on several lots (options A/B/C: never guess / the lot whose own assessment address matches / then the only residential lot). Review owner networks (the 20 largest, plus a sample around `max_owners_per_mailing_address`). Tune `vars.categories`. Nightly GitHub Action with the quality gate.
+- **Phase 2, serving layer:** Supabase Postgres, a load script for the marts, a search table (address variants, `pg_trgm`).
+- **Phase 3, site v1:** design system first, then home + search + building report. First live link.
+- **Phase 4:** landlord page, Compare (shareable URL), link-preview images per building, methodology & data-health page.
+- **Phase 5:** mobile polish, accessibility, a browser smoke test, a README with screenshots, dbt docs on GitHub Pages.
+- **Later:** violation-prediction model; commute times.
+
+Open question for me to decide: show private individuals' names as owners, or only companies and trusts ("individual owner" otherwise)?
