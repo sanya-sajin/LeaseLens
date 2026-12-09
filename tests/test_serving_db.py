@@ -71,5 +71,6 @@ def test_web_reader_reads_but_cannot_write():
             cur.execute("delete from lots")
         conn.rollback()
         cur.execute("set default_transaction_read_only = off")  # even if it turns read-only off...
+        conn.commit()  # (the setting applies from the next transaction)
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             cur.execute("delete from lots")  # ...it has no write privilege
