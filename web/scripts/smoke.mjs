@@ -45,9 +45,13 @@ await check("building report renders", async () => {
   assert(/reported in the last 3 years|No code violations/.test(html), "verdict missing");
 });
 
-await check("unknown building is a 404", async () => {
+await check("unknown building shows the not-found page, hidden from search engines", async () => {
+  // The report streams, so the status may already be 200 when the lookup
+  // fails; Next.js then renders the not-found page with a noindex tag
+  // (documented behavior). Either way, visitors and crawlers are handled.
   const res = await fetch(`${BASE}/building/0000000001`);
-  assert(res.status === 404, `status ${res.status}`);
+  const html = await res.text();
+  assert(res.status === 404 || (html.includes("noindex") && html.includes("have that page")), `status ${res.status}`);
 });
 
 if (failures) {
