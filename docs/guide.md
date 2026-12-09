@@ -66,9 +66,9 @@ Update these whenever they change. Interviewers love specific numbers.
 | Official addresses (SAM) | 399,239 | Dec 9, 2026 |
 | Violations | 17,529 (2009 to Dec 2026) | Dec 9, 2026 |
 | 311 requests downloaded / housing-related | ~1.36M / 246,535 (2022 to Nov 2026) | Dec 9, 2026 |
-| Violations matched to a building | **98.7%** (94.8% via the city's own address ID) | Dec 9, 2026 |
-| Housing 311 requests matched | **96.6%** | Dec 9, 2026 |
-| Full real build | 15 models + 22 data tests, ~55 s | Dec 9, 2026 |
+| Violations matched to a building | **98.9%** (94.8% via the city's own address ID) | Dec 9, 2026 |
+| Housing 311 requests matched | **98.0%** (was 96.6% before decision #10) | Dec 9, 2026 |
+| Full real build | 15 models + 24 data tests, ~55 s | Dec 9, 2026 |
 | App database | 39.6 MB | Dec 9, 2026 |
 
 ---
@@ -88,9 +88,9 @@ Full reasoning is in [`decisions.md`](decisions.md). Here's the one-liner for ea
 | 7 | Shortlist in the session *(superseded by #9)* | Kept the first version simple |
 | 8 | Rank by issues per unit, as a percentile | Simple and explainable; a known bias is that 311 reflects willingness to complain |
 | 9 | Next.js on Vercel, served from Postgres, nightly pipeline with a quality gate | Polished, phone-friendly, always fresh; mirrors the warehouse → serving split real teams use |
+| 10 | Ambiguous address → pick the lot whose own tax record has that address | Uses the city's own records to break ties; +3,395 complaints matched, low risk |
 
 **Open decisions:**
-- Address on several lots: A (never guess), B (the lot whose own assessment address matches), or C (B, then the only residential lot)? Recommendation: B.
 - Owner names: show private individuals' names, or only companies and trusts?
 
 ---
@@ -115,12 +115,13 @@ Each one points to where it lives in the code. Tick them off as you get comforta
 **Data science / algorithms**
 - [ ] **Entity resolution:** address → building, and owner → landlord network
 - [ ] **Normalization:** `norm_street()`, `norm_owner()` in `transform/macros/udfs.sql`
-- [ ] **Blocking keys and ambiguity:** why a key that points to 2+ lots is skipped
+- [ ] **Blocking keys and ambiguity:** why a key that points to 2+ lots is skipped, and how decision #10 breaks ties safely
 - [ ] **Union-find (connected components):** `int_owner_networks.py`
 - [ ] **Hub removal / thresholds:** `max_owners_per_mailing_address`, and how you'd tune it
 - [ ] **Window functions:** `percent_rank()` for the building percentile
 - [ ] **Fuzzy matching:** trigram / edit distance for typos ("Hemmenway")
 - [ ] **Measurement bias:** why 311 counts aren't a pure measure of building condition
+- [ ] **Testing a matching rule:** measure the effect on real data, guard it with a data test, and plant a known case in the sample data
 
 ---
 
@@ -148,6 +149,17 @@ Newest at the bottom. Each entry: what we did, what went wrong, what you learned
 - **Documentation lies; data doesn't.** Column names written from docs were wrong in 4 places. Having `expected_columns` plus a `make check` step turned silent breakage into a clear list.
 - **Measure before you tune.** Before changing the matching, we broke the failures down by cause and counted how many each fix would rescue.
 - **Keep the fake data shaped like the real data.** The sample generator had to get the same column renames, or CI would test the wrong thing.
+
+**Later the same day: matching option B (decision #10)**
+- Added a tie-break for addresses that sit on several lots: use the lot whose own tax record carries the address. Rescued exactly the 3,395 requests measured beforehand: housing 311 matching went from 96.6% to 98.0%, violations from 98.7% to 98.9%.
+- Guarded it three ways: a data test (every such match lands on a lot with that address), a planted house + side lot in the sample data, and an end-to-end pytest.
+- A planted record exposed a **flaky old test** that picked "the first building" with no `order by`. Fixed it to pick deterministically.
+- Spot-checking the rescued matches showed some "housing" complaints are filed at non-homes (177 at a gas station). That's category tuning, still on the roadmap.
+- Made the README resume-ready (CI badge, stack, highlights with real numbers).
+
+**Lessons:**
+- **Predict, then verify.** The measured estimate (3,395) matched the real result exactly, because the estimate used the same rule as the code.
+- **A test without `order by` is a coin flip.** SQL doesn't promise row order unless you ask for it.
 
 ---
 

@@ -8,7 +8,7 @@
 
 ### Highlights (on real City of Boston data, Dec 2026)
 - **ELT pipeline over 4 open datasets:** 184K parcels, 399K official addresses, 17.5K code violations, 1.36M 311 requests (2022–2026), pulled from the city's CKAN API with change detection and stored as Parquet.
-- **Entity resolution, measured:** typed-in addresses are matched to buildings for **98.7% of violations** and **96.6% of housing 311 complaints**. Every record keeps *how* it was matched, so the rate is tested and tracked.
+- **Entity resolution, measured:** typed-in addresses are matched to buildings for **98.9% of violations** and **98.0% of housing 311 complaints**. Every record keeps *how* it was matched, so the rate is tested and tracked.
 - **LLC owner networks:** owners are linked through shared tax-bill mailing addresses using union-find, with "hub" addresses (law firms, banks) excluded to avoid false merges.
 - **Data quality as code:** dbt data tests, a column-drift check that caught 4 schema mismatches on the first real run, and CI that rebuilds the whole pipeline on every push.
 - **Documented decisions:** every design choice and trade-off is logged in [`docs/decisions.md`](docs/decisions.md); the build log is in [`docs/guide.md`](docs/guide.md).
@@ -25,7 +25,7 @@ All of that is public, but it's spread across several city datasets that no rent
 ![Report for a building (synthetic sample data)](docs/img/report_sample.png)
 <sub>Screenshot from the synthetic development dataset. Addresses and owners are fake.</sub>
 
-> **Status (Dec 2026):** the pipeline runs on **real** Boston data: 98.7% of code violations and 96.6% of housing 311 complaints are matched to a building. Next: a nightly pipeline and a public website (Next.js). See the [roadmap](#roadmap) and the [project guide](docs/guide.md).
+> **Status (Dec 2026):** the pipeline runs on **real** Boston data: 98.9% of code violations and 98.0% of housing 311 complaints are matched to a building. Next: a nightly pipeline and a public website (Next.js). See the [roadmap](#roadmap) and the [project guide](docs/guide.md).
 
 ---
 

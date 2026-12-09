@@ -48,11 +48,11 @@ docs/                     guide.md (start here), how_it_works.md, decisions.md, 
 - Lambdas in DuckDB use `lambda x: ...`, not `x -> ...`.
 
 ## Current status / next tasks
-The real pipeline runs: `make check` passes on all 8 city files and `make build` passes on real data (Dec 9, 2026). Match rates: 98.7% of violations, 96.6% of housing 311 requests. The 2025 and 2026 311 files are in the main dataset, so no `extra_urls` are needed.
+The real pipeline runs: `make check` passes on all 8 city files and `make build` passes on real data (Dec 9, 2026). Match rates: 98.9% of violations, 98.0% of housing 311 requests (after decision #10). The 2025 and 2026 311 files are in the main dataset, so no `extra_urls` are needed.
 
 Roadmap (decision #9). Work on a branch per step; every PR gets CI and, once `web/` exists, a Vercel preview link.
-- **Phase 0:** commit the real-data fixes, push, PR, CI green.
-- **Phase 1, finish the data:** decide how to resolve addresses that sit on several lots (options A/B/C: never guess / the lot whose own assessment address matches / then the only residential lot). Review owner networks (the 20 largest, plus a sample around `max_owners_per_mailing_address`). Tune `vars.categories`. Nightly GitHub Action with the quality gate.
+- **Phase 0: done** (PR #1). Address tie-break (decision #10, option B): done.
+- **Phase 1, finish the data:** nightly GitHub Action with the quality gate. After launch: review owner networks (the 20 largest, plus a sample around `max_owners_per_mailing_address`). Tune `vars.categories` (some "housing" 311 requests are at non-homes, e.g. 177 at a gas station).
 - **Phase 2, serving layer:** Supabase Postgres, a load script for the marts, a search table (address variants, `pg_trgm`).
 - **Phase 3, site v1:** design system first, then home + search + building report. First live link.
 - **Phase 4:** landlord page, Compare (shareable URL), link-preview images per building, methodology & data-health page.

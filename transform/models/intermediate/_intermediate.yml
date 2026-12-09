@@ -30,7 +30,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [sam_id, street+zip, street, unmatched]
+                values: [sam_id, street+zip, home_address, street, unmatched]
           - min_share_matching:
               arguments:
                 value: unmatched
@@ -45,6 +45,9 @@ models:
         data_tests: [unique, not_null]
       - name: match_method
         data_tests:
+          - accepted_values:
+              arguments:
+                values: [street+zip, home_address, street, unmatched]
           - min_share_matching:
               arguments:
                 value: unmatched
