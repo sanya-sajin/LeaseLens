@@ -20,7 +20,7 @@ await check("home page renders", async () => {
   const res = await fetch(BASE);
   const html = await res.text();
   assert(res.ok, `status ${res.status}`);
-  assert(html.includes("Look up a Boston rental"), "headline missing");
+  assert(html.includes("A background check for"), "headline missing");
 });
 
 let lotId;
@@ -35,6 +35,22 @@ await check("search tolerates a typo and pasted listing text", async () => {
   const q = "Sunny 2BR! 167 hemmenway street, apt 3. $3,100/mo";
   const data = await (await fetch(`${BASE}/api/search?q=${encodeURIComponent(q)}`)).json();
   assert(data.hits?.some((h) => h.lot_id === lotId), `expected ${lotId}, got ${JSON.stringify(data.hits)}`);
+});
+
+// The search PAGE (not just the API). A server-rendering error here still
+// returns 200, because the page streams, so look for the error page's text.
+await check("search page opens the report for an exact address", async () => {
+  const res = await fetch(`${BASE}/search?q=${encodeURIComponent("167 Hemenway St")}`);
+  const html = await res.text();
+  assert(!html.includes("Something went wrong"), "search page rendered the error page");
+  assert(res.url.includes(`/building/${lotId}`) || html.includes(`/building/${lotId}`), "no redirect to the report");
+});
+
+await check("search page lists close spellings", async () => {
+  const res = await fetch(`${BASE}/search?q=${encodeURIComponent("167 hemmenway")}`);
+  const html = await res.text();
+  assert(!html.includes("Something went wrong"), "search page rendered the error page");
+  assert(html.includes(`/building/${lotId}`), "expected a link to the report");
 });
 
 await check("building report renders", async () => {

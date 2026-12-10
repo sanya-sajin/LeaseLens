@@ -1,11 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Public_Sans, Schibsted_Grotesk } from "next/font/google";
+import { Hanken_Grotesk, Newsreader } from "next/font/google";
 import "./globals.css";
 
 // Fonts are downloaded at build time and served from our own domain
 // (no request to Google from a visitor's browser, no layout shift).
-const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans", display: "swap" });
-const schibsted = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-schibsted", display: "swap" });
+// Newsreader (serif) for headings and big numbers, Hanken Grotesk for text (decision #15).
+const hanken = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken", display: "swap" });
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-newsreader",
+  display: "swap",
+  style: ["normal", "italic"],
+  axes: ["opsz"], // optical size: the letters adjust their shapes for big vs small text
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
@@ -16,16 +23,18 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#1e2b37" },
-    { media: "(prefers-color-scheme: dark)", color: "#16202a" },
-  ],
+  themeColor: "#16140f",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${publicSans.variable} ${schibsted.variable}`}>
+    <html lang="en" className={`dark ${hanken.variable} ${newsreader.variable}`}>
       <body className="flex min-h-svh flex-col">
+        {/* The page's lighting: drifting ember and teal glows behind everything. */}
+        <div className="ambient" aria-hidden>
+          <div className="grain" />
+        </div>
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2"

@@ -32,7 +32,7 @@ export default function BuildingPage(props: Props) {
       <Suspense fallback={<ReportSkeleton />}>
         <Report {...props} />
       </Suspense>
-      <div className="band border-t bg-muted/50 py-8">
+      <div className="band border-t py-10">
         <div className="measure max-w-[760px]">
           <p className="mb-3 text-[15px] font-medium">Look up another place</p>
           <SearchBox size="md" />
@@ -46,20 +46,16 @@ export default function BuildingPage(props: Props) {
 function ReportSkeleton() {
   return (
     <>
-      <div className="bg-slate text-slate-foreground">
-        <SiteHeader />
-        <div className="band pb-14 pt-10" aria-busy="true" aria-label="Loading the report">
-          <div className="measure">
-            <div className="h-4 w-64 max-w-full animate-pulse rounded bg-white/10" />
-            <div className="mt-4 h-12 w-[28rem] max-w-full animate-pulse rounded bg-white/10" />
-            <div className="mt-4 h-4 w-48 animate-pulse rounded bg-white/10" />
-          </div>
+      <SiteHeader />
+      <div className="band pb-10 pt-10 sm:pt-16" aria-busy="true" aria-label="Loading the report">
+        <div className="measure">
+          <div className="h-4 w-64 max-w-full animate-pulse rounded bg-muted" />
+          <div className="mt-4 h-16 w-[30rem] max-w-full animate-pulse rounded-lg bg-muted" />
         </div>
       </div>
       <div className="band flex-1 py-14">
         <div className="measure space-y-4">
-          <div className="h-9 w-[32rem] max-w-full animate-pulse rounded bg-muted" />
-          <div className="h-5 w-[40rem] max-w-full animate-pulse rounded bg-muted" />
+          <div className="h-52 w-full animate-pulse rounded-[20px] bg-muted" />
         </div>
       </div>
     </>
@@ -86,31 +82,38 @@ async function Report({ params, searchParams }: Props) {
 
   return (
     <>
-      <div className="bg-slate text-slate-foreground">
-        <SiteHeader />
-        <header className="band pb-10 pt-6 sm:pb-14 sm:pt-10">
-          <div className="measure">
-            <p className="text-[15px] text-slate-muted">{facts.charAt(0).toUpperCase() + facts.slice(1)}</p>
-            <h1 className="mt-2 text-[36px] font-bold leading-[1.05] sm:text-[52px]">
+      <SiteHeader />
+      <header className="band pb-8 pt-10 sm:pb-10 sm:pt-16">
+        <div className="measure flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <div className="min-w-0">
+            <p className="rise text-[15px] text-muted-foreground">{facts.charAt(0).toUpperCase() + facts.slice(1)}</p>
+            <h1
+              className="rise mt-2 font-heading text-[48px] leading-[0.95] sm:text-[72px] lg:text-[88px]"
+              style={{ "--d": 1 } as React.CSSProperties}
+            >
               {b.address}
-              {unit && <span className="text-slate-muted">, unit {unit}</span>}
+              {unit && <span className="text-muted-foreground">, unit {unit}</span>}
             </h1>
-            <p className="mt-3 text-[15px] text-slate-muted">
-              {b.is_condo
-                ? "Condo building: each unit has its own owner."
-                : b.owner_name
-                  ? <>Owner: <span className="text-slate-foreground">{b.owner_name}</span>{b.owner_occupied ? " (lives there)" : ""}</>
-                  : null}
-            </p>
           </div>
-        </header>
-      </div>
+          <p className="rise text-[15px] text-muted-foreground sm:text-right" style={{ "--d": 2 } as React.CSSProperties}>
+            {b.is_condo
+              ? "Condo building: each unit has its own owner."
+              : b.owner_name
+                ? <>Owned by<span className="block text-[17px] font-semibold text-foreground">{b.owner_name}{b.owner_occupied ? " (lives there)" : ""}</span></>
+                : null}
+          </p>
+        </div>
+      </header>
 
-      <main id="main" className="band flex-1 py-10 sm:py-14">
-        <div className="measure grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-14">
-          <section aria-labelledby="verdict">
-            <h2 id="verdict" className="text-[28px] font-bold leading-tight sm:text-[34px]">{v.headline}</h2>
-            <p className="mt-3 max-w-[60ch] text-lg">
+      <main id="main" className="band flex-1 pb-16 sm:pb-24">
+        <div className="measure grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <section
+            aria-labelledby="verdict"
+            className={`panel rise p-6 sm:p-8 ${v.total > 0 && (b.issue_percentile ?? 0) >= 0.66 ? "panel-hot" : ""}`}
+            style={{ "--d": 2 } as React.CSSProperties}
+          >
+            <h2 id="verdict" className="font-heading text-[32px] leading-[1.1] sm:text-[42px]">{v.headline}</h2>
+            <p className="mt-3 max-w-[60ch] text-lg text-muted-foreground">
               {[v.detail, v.comparison, v.theme].filter(Boolean).join(" ")}
             </p>
             {b.issue_percentile != null && b.building_type && (
@@ -128,8 +131,8 @@ async function Report({ params, searchParams }: Props) {
             )}
           </section>
 
-          <section aria-labelledby="reported" className="rounded-xl border p-6">
-            <h2 id="reported" className="text-lg font-semibold">What&apos;s been reported</h2>
+          <section aria-labelledby="reported" className="panel lift rise p-6" style={{ "--d": 3 } as React.CSSProperties}>
+            <h2 id="reported" className="font-heading text-2xl">What&apos;s been reported</h2>
             <p className="text-[15px] text-muted-foreground">Last 3 years, by kind.</p>
             {rows.length ? (
               <table className="mt-5 w-full text-[15px] tabular">
@@ -156,11 +159,11 @@ async function Report({ params, searchParams }: Props) {
             <dl className="mt-6 grid grid-cols-2 gap-4 border-t pt-5 text-[15px] tabular">
               <div>
                 <dt className="text-[13px] text-muted-foreground">Open violations</dt>
-                <dd className="font-heading text-2xl font-semibold">{fmt.format(b.violations_open)}</dd>
+                <dd className="font-heading text-4xl">{fmt.format(b.violations_open)}</dd>
               </div>
               <div>
                 <dt className="text-[13px] text-muted-foreground">All-time records</dt>
-                <dd className="font-heading text-2xl font-semibold">{fmt.format(b.violations_total + b.requests_total)}</dd>
+                <dd className="font-heading text-4xl">{fmt.format(b.violations_total + b.requests_total)}</dd>
               </div>
               {b.winters_with_heat_complaints > 0 && (
                 <div className="col-span-2">
@@ -178,8 +181,8 @@ async function Report({ params, searchParams }: Props) {
           </section>
 
           {network && network.n_buildings > 1 && (
-            <section aria-labelledby="owner" className="lg:col-span-2">
-              <h2 id="owner" className="text-2xl font-bold">Who owns it</h2>
+            <section aria-labelledby="owner" className="panel rise p-6 sm:p-8 lg:col-span-2" style={{ "--d": 4 } as React.CSSProperties}>
+              <h2 id="owner" className="font-heading text-3xl">Who owns it</h2>
               <p className="mt-2 max-w-[65ch]">
                 {network.network_name === "Individual owner" ? "This owner" : <b>{network.network_name}</b>} is linked to{" "}
                 {plural(network.n_buildings, "building")} in Boston

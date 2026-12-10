@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { SearchBox, buildingHref } from "@/components/search-box";
+import { SearchBox } from "@/components/search-box";
+import { buildingHref } from "@/lib/links";
 import { SiteFooter, SiteHeader } from "@/components/brand";
 import { parseAddress } from "@/lib/address";
 import { searchAddresses } from "@/lib/queries";
@@ -16,10 +17,10 @@ export default function SearchPage(props: Props) {
   return (
     <Suspense
       fallback={
-        <div className="bg-slate text-slate-foreground">
+        <>
           <SiteHeader />
-          <div className="band pb-8 pt-4"><div className="measure h-12 max-w-[760px]" /></div>
-        </div>
+          <div className="band pb-8 pt-6"><div className="measure h-12 max-w-[760px]" /></div>
+        </>
       }
     >
       <Results {...props} />
@@ -38,10 +39,10 @@ async function Results({ searchParams }: Props) {
 
   return (
     <>
-      <div className="bg-slate text-slate-foreground">
-        <SiteHeader />
-        <div className="band pb-8 pt-4">
-          <div className="measure max-w-[760px]">
+      <SiteHeader />
+      <div className="band pb-4 pt-6">
+        <div className="measure">
+          <div className="max-w-[760px]">
             <SearchBox defaultValue={q} size="md" />
           </div>
         </div>
@@ -61,16 +62,16 @@ async function Results({ searchParams }: Props) {
             </Empty>
           ) : (
             <>
-              <h1 className="text-2xl font-bold">
+              <h1 className="font-heading text-4xl">
                 {exact.length ? `${exact.length} buildings at that address` : "Did you mean…"}
               </h1>
               {exact.length > 1 && (
                 <p className="mt-1 text-muted-foreground">Boston repeats street names across neighborhoods. Pick yours.</p>
               )}
-              <ul className="mt-6 divide-y rounded-xl border">
+              <ul className="panel mt-6 divide-y overflow-hidden">
                 {hits.map((h) => (
                   <li key={`${h.lot_id}-${h.zip5}`}>
-                    <Link href={buildingHref(h)} className="flex items-baseline justify-between gap-4 px-5 py-4 hover:bg-accent">
+                    <Link href={buildingHref(h)} className="flex items-baseline justify-between gap-4 px-5 py-4 transition-colors hover:bg-accent">
                       <span className="min-w-0">
                         <span className="block font-medium">
                           {h.address}
@@ -97,7 +98,7 @@ async function Results({ searchParams }: Props) {
 function Empty({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="max-w-[60ch]">
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <h1 className="font-heading text-4xl">{title}</h1>
       <p className="mt-2 text-muted-foreground">{children}</p>
     </div>
   );
