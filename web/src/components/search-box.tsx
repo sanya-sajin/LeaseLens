@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Search, Loader2 } from "lucide-react";
 import { placeLine } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { buildingHref } from "@/lib/links";
 
 type Hit = {
   lot_id: string;
@@ -19,10 +20,6 @@ type Hit = {
   exact: boolean;
   unit: string | null;
 };
-
-export function buildingHref(hit: Pick<Hit, "lot_id" | "unit">) {
-  return `/building/${hit.lot_id}${hit.unit ? `?unit=${encodeURIComponent(hit.unit)}` : ""}`;
-}
 
 export function SearchBox({
   defaultValue = "",
