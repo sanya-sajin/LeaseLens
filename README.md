@@ -7,7 +7,7 @@
 [![ci](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml/badge.svg)](https://github.com/sanya-sajin/LeaseLens/actions/workflows/ci.yml)
 
 **🔗 Live:** [sanya-sajin.github.io/LeaseLens](https://sanya-sajin.github.io/LeaseLens/): the pipeline's status page, rebuilt every night from real City of Boston data · [data model & lineage (dbt docs)](https://sanya-sajin.github.io/LeaseLens/dbt/)
-**🚧 In progress:** the renter-facing website in [`web/`](web/) (Next.js on Vercel). Its design system, typo-tolerant search and first building report are built and tested in CI against a real Postgres, and the first version is deployed on Vercel.
+**🚧 In progress:** the renter-facing website in [`web/`](web/) (Next.js on Vercel). Its design system, typo-tolerant search and first building report are built and tested in CI against a real Postgres, and the first version is live at [lease-lens-six.vercel.app](https://lease-lens-six.vercel.app).
 
 `Python` · `SQL` · `dbt` · `DuckDB` · `Postgres (Supabase)` · `GitHub Actions` · `pytest` · `TypeScript` · `Next.js` · `Tailwind` · `Vercel`
 
