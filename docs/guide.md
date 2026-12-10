@@ -219,7 +219,7 @@ Newest at the bottom. Each entry: what we did, what went wrong, what you learned
 - Installed the Vercel CLI, installed Vercel's GitHub app for this repo only, and imported the repo (Root Directory `web`). The site deploys from `main` and every PR gets a preview link: https://lease-lens-six.vercel.app.
 - Set the website's database login (`web_reader`, transaction pooler) in `web/.env.local` and in Vercel, then proved it reads all 6 `app` tables and that writes are refused (`25006`, read-only transaction).
 - Linked `web/` to the Vercel project and copied the env var with the CLI, straight from the file, so the password was never typed or shown.
-- Live search still returned 503. The logs showed why: `app.norm_street()` doesn't exist yet, because the last nightly publish ran on PR #8's code, two hours before PR #9 (which creates the function) merged. Started a manual nightly run to publish it.
+- Live search still returned 503. The logs showed why: `app.norm_street()` doesn't exist yet, because the last nightly publish ran on PR #8's code, two hours before PR #9 (which creates the function) merged. A manual nightly run (4m32s, 1,083,856 rows) published it, and search, typo search and building pages now return 200.
 
 **What went wrong:**
 - A password with `@` in it broke the connection URL (`ERR_INVALID_URL`), and a line break split the `.env.local` line in two.
