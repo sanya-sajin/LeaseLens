@@ -40,6 +40,7 @@ export function SearchBox({
   const [loading, setLoading] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
+  const input = useRef<HTMLInputElement>(null);
 
   // Ask the server for suggestions, 150 ms after the visitor stops typing.
   useEffect(() => {
@@ -55,7 +56,8 @@ export function SearchBox({
         const data = await res.json();
         setHits(data.hits ?? []);
         setActive(-1);
-        setOpen(true);
+        // Only show suggestions while the visitor is in the box (not for a pre-filled query).
+        setOpen(document.activeElement === input.current);
         setHint(
           data.error
             ? "Search is unavailable right now. Try again in a minute."
@@ -117,15 +119,17 @@ export function SearchBox({
       <label htmlFor={`${id}-input`} className="sr-only">
         Address or listing text
       </label>
+      {/* The outer div draws the circling gradient border; the inner one is the field. */}
+      <div className={cn("glow-border", big ? "rounded-2xl" : "rounded-xl")}>
       <div
         className={cn(
-          "flex items-center gap-3 rounded-xl bg-card text-card-foreground ring-1 ring-black/10 dark:ring-white/15",
-          "focus-within:ring-[3px] focus-within:ring-fewer",
-          big ? "h-16 pl-5 pr-2" : "h-12 pl-4 pr-1.5",
+          "flex items-center gap-3 bg-[#1b1813] text-foreground",
+          big ? "h-16 rounded-[14.5px] pl-5 pr-2" : "h-12 rounded-[10.5px] pl-4 pr-1.5",
         )}
       >
         <Search aria-hidden className={cn("shrink-0 text-muted-foreground", big ? "size-5" : "size-4")} />
         <input
+          ref={input}
           id={`${id}-input`}
           name="q"
           type="text"
@@ -156,16 +160,17 @@ export function SearchBox({
         <button
           type="submit"
           className={cn(
-            "inline-flex shrink-0 items-center gap-2 rounded-lg bg-foreground font-medium text-background transition-colors hover:bg-foreground/85",
+            "btn-ember inline-flex shrink-0 items-center gap-2 rounded-[10px] font-semibold",
             big ? "h-12 px-5" : "h-9 px-3 text-sm",
           )}
         >
           Look it up
         </button>
       </div>
+      </div>
 
       {showList && (
-        <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-md shadow-black/5">
+        <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl shadow-black/50">
           <ul id={listId} role="listbox" aria-label="Matching buildings">
             {hits.map((hit, i) => (
               <li

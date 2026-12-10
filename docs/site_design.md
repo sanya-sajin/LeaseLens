@@ -11,7 +11,7 @@ The plan for `web/`, the renter-facing site (decision #9). It's written before t
 A background check is a **file on someone**: a header with the name set large, a ledger of facts, the record, and a verdict written in plain words. LeaseLens gives every Boston building that file. The real-world reference is a city **property record card** or an inspector's case file: plain, dense, exact, trustworthy. It's not a real-estate listing, which sells, and it's not a dashboard, which makes you do the reading.
 
 Everything on the site follows from that:
-- **The address is the title.** Big, set in the display face, on a slate band.
+- **The address is the title.** Big, set in the serif display face.
 - **The verdict comes first, as a sentence.** "14 issues reported in the last 3 years. That's more than 87% of Boston three-family homes. Most were about heat."
 - **The record is drawn, not listed.** The signature graphic is the **record strip** (below).
 - **Every number opens its records.** Nothing is a black box.
@@ -23,27 +23,27 @@ Everything on the site follows from that:
 
 **Peer standing** (building page and landlord page). A strip of all buildings of the same type, positioned by recent issues, with this building marked and labeled: "More than 87% of three-family homes". It uses a diverging scale: teal = fewer issues, neutral gray = typical, brick = more. Both poles were checked with the color validator (colorblind-safe, 3:1 contrast) in light and dark mode.
 
-## 3. Look
+## 3. Look ("Lamplight", decision #15)
 
 | | Choice | Why |
 |---|---|---|
-| **Ground** | White `#ffffff`; night `#0f1419` | A record is printed on white. No beige "paper": it reads as a template. |
-| **Dominant field** | Slate `#1e2b37` (Boston's slate roofs) | Full-bleed bands for the home search and each report's header. Serious, calm, high contrast for white type. |
-| **Accent** | Brick `#b5432a`; night `#e4775c` | Boston brick. The brand mark and "more issues" pole, used sparingly so it keeps its meaning. |
-| **Support** | Harbor teal `#00909a`; night `#2fb0b6` | The "fewer issues" pole. |
-| **Neutrals** | Ink `#141a21`, muted `#5b6470`, rules `#e3e6ea` | Cool grays that lean toward the slate. |
-| **Display type** | Schibsted Grotesk 600/700, tight tracking | A newsroom grotesk (made for a news publisher): investigative, not corporate. Great numerals. |
-| **Text type** | Public Sans | The US government's open typeface, designed for public-service sites. Fitting for public records, and very legible small. |
+| **Ground** | Warm charcoal `#16140f`, dark only | Matches the status page; easy on the eyes at night. |
+| **Light** | Soft ember and teal radial glows that drift slowly behind the page, plus faint grain | Depth without decoration on every element. Plain gradients, no blur filters (cheap on phones). |
+| **Accent** | Ember `#e8805f` to `#f3b27a` | Brand mark, primary button, "more issues" pole. |
+| **Support** | Teal `#7fcfc4` | "Fewer issues" pole. |
+| **Neutrals** | Ink `#efeae0`, muted `#a59e90`, lines `rgba(255,240,220,.1)`, cards `rgba(255,248,235,.035)` | Warm grays that lean toward the ember. |
+| **Display type** | Newsreader 400, tight tracking, italic for emphasis | A newspaper serif: investigative and warm. Big numbers are set in it too. |
+| **Text type** | Hanken Grotesk | Clean and legible small, friendly next to the serif. |
 | **Numbers** | Tabular figures in every column | Digits line up. |
 
-Fonts are self-hosted through `next/font`, so there's no layout shift and no third-party request.
+**Motion:** content rises in once on load (staggered), the peer-standing marker slides to its place, the search box's gradient border circles slowly (faster when focused), cards lift slightly on hover. Text is always visible without the animation, and `prefers-reduced-motion` turns it all off.
 
-**Rules** (from the design guidance this plan follows): four type sizes; body 16 to 17px; nothing under 13px; sentence-case labels; no tracked-out capitals, no emoji icons, no soft drop shadows, no accent stripes on cards, no gradients. Panels use one style (white or slate-tinted surface, 1px rule, 12px radius). Bands reach the screen edges; content sits in at most 1200px.
+**Rules:** body 16 to 17px; nothing under 13px; sentence-case labels; no tracked-out capitals, no emoji icons. Panels are translucent warm cards with a 1px line and 20px radius. Content sits in at most 1200px.
 
 ## 4. Pages (v1)
 
 **Home `/`**
-- A slate band holds the wordmark, one line of title ("Look up a Boston rental before you sign."), and the **search box**: big (60px), autofocused on desktop, with suggestions as you type.
+- The hero holds the wordmark, the title ("A background check for Boston apartments."), a live "updated last night" pill, and the **search box**: big (60px), autofocused on desktop, with suggestions as you type.
 - Below the box: "Try 45 Hemenway St" style examples, and a quiet line with last night's numbers ("98,427 buildings · updated 4 a.m.").
 - Under the band: what a report contains, shown as **real cropped pieces of a report** rather than icons. Then how the data is built, linking the status page and dbt docs. Then a footer.
 
@@ -78,9 +78,9 @@ Fonts are self-hosted through `next/font`, so there's no layout shift and no thi
 ## 6. Building it
 
 - **Components:** shadcn/ui primitives (button, input, popover, tooltip, tabs, skeleton) restyled with the tokens above. Custom components: `SearchBox`, `RecordStrip`, `PeerStanding`, `FactLedger`, `Verdict`, `QuestionList`.
-- **Tokens live in one place** (`web/src/app/globals.css`, Tailwind v4 `@theme`). Components use the token names (`bg-slate`, `text-muted`), never raw hex.
+- **Tokens live in one place** (`web/src/app/globals.css`, Tailwind v4 `@theme`). Components use the token names (`bg-card`, `text-muted-foreground`, `bg-more`), never raw hex.
 - **States for every view:** loading (skeletons shaped like the content), empty ("no records" + the caveat), not found, error.
-- **Done means:** checked at 375px, 768px and 1280px, in light and dark mode, with the keyboard alone.
+- **Done means:** checked at 375px, 768px and 1280px, with reduced motion on, and with the keyboard alone.
 
 ## 7. Review log
 

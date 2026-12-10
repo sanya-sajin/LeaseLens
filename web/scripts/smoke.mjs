@@ -20,7 +20,7 @@ await check("home page renders", async () => {
   const res = await fetch(BASE);
   const html = await res.text();
   assert(res.ok, `status ${res.status}`);
-  assert(html.includes("Look up a Boston rental"), "headline missing");
+  assert(html.includes("A background check for"), "headline missing");
 });
 
 let lotId;
