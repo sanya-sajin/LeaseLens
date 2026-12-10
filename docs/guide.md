@@ -75,6 +75,7 @@ Update these whenever they change. Interviewers love specific numbers.
 | Buildings ranked against their type / landlords ranked | 78,797 / 3,463 | Dec 9, 2026 |
 | Rows published to Postgres nightly | 1,083,856 in ~30 s | Dec 9, 2026 |
 | App database | 39.6 MB | Dec 9, 2026 |
+| Live site | lease-lens-six.vercel.app, functions in pdx1 (Oregon), next to the database | Dec 9, 2026 |
 
 ---
 
@@ -121,7 +122,7 @@ Each one points to where it lives in the code. Tick them off as you get comforta
 - [ ] **Serving layer:** why the website reads from Postgres, not the warehouse; blue/green schema swap in one transaction: `scripts/load_serving_db.py`
 - [ ] **Least privilege:** the website gets its own read-only database login, so a leaked password can't change anything; grants belong to tables, so they're repeated after every rebuild: `sql/web_reader.sql`
 - [ ] **Indexes and `EXPLAIN`:** why a lookup by `lot_id` is instant, and what a trigram (`pg_trgm`) index does for typos
-- [ ] **Secrets:** why the database URL lives in a GitHub secret / git-ignored `.env`, never in code or logs
+- [ ] **Secrets:** why the database URL lives in a GitHub secret / git-ignored `.env`, never in code or logs; generate passwords (`openssl rand -hex`) so they're URL-safe and never typed, and treat error messages as possible leaks
 - [ ] **CI/CD:** GitHub Actions runs the whole pipeline on fake data for every push
 
 **Data science / algorithms**
@@ -145,6 +146,8 @@ Each one points to where it lives in the code. Tick them off as you get comforta
 - [ ] **Accessibility:** an ARIA combobox, text equivalents for every graphic, color never the only signal (`web/src/components/search-box.tsx`)
 - [ ] **Design tokens:** one definition per color, light and dark (`web/src/app/globals.css`)
 - [ ] **Streaming and status codes:** why a streamed page can't turn into a 404 afterwards, and what Next.js does instead
+- [ ] **Environment variables per deployment:** Vercel copies a value when you add it and bakes it into the next build; change it, then redeploy (`vercel env add --force`, `vercel redeploy`)
+- [ ] **Edge vs. function region:** `x-vercel-id: iad1::pdx1` means the request entered near the user and ran next to the database
 
 ---
 
@@ -210,6 +213,27 @@ Newest at the bottom. Each entry: what we did, what went wrong, what you learned
 **Lessons:**
 - **Streaming has a cost:** a page that streams can't change its HTTP status afterwards.
 - **Generic beats nothing, specific beats generic:** a design looks expensive when its choices come from the subject (Boston slate and brick, a record card), not from a default kit.
+
+### Dec 9, 2026 (night): the site goes on Vercel
+**Did:**
+- Installed the Vercel CLI, installed Vercel's GitHub app for this repo only, and imported the repo (Root Directory `web`). The site deploys from `main` and every PR gets a preview link: https://lease-lens-six.vercel.app.
+- Set the website's database login (`web_reader`, transaction pooler) in `web/.env.local` and in Vercel, then proved it reads all 6 `app` tables and that writes are refused (`25006`, read-only transaction).
+- Linked `web/` to the Vercel project and copied the env var with the CLI, straight from the file, so the password was never typed or shown.
+- Live search still returned 503. The logs showed why: `app.norm_street()` doesn't exist yet, because the last nightly publish ran on PR #8's code, two hours before PR #9 (which creates the function) merged. Started a manual nightly run to publish it.
+
+**What went wrong:**
+- A password with `@` in it broke the connection URL (`ERR_INVALID_URL`), and a line break split the `.env.local` line in two.
+- The first connection test printed part of the URL in an error it didn't catch. Fixed the test (catch everything, print only the error code); the password was then replaced.
+- The password was pasted into chat once, so it was replaced again.
+- A correct new password was rejected for about two minutes: Supabase's pooler seems to keep the old password for a short while after `alter role` (it worked two minutes later with no change).
+- Vercel kept the old value after the file was fixed: Vercel copies an env var when you add it, and only uses it in a new deployment.
+
+**Lessons:**
+- **Generate secrets, don't type them.** `openssl rand -hex 24` gives a password with only URL-safe characters; one command writes the file and puts the matching SQL on the clipboard, so it's never on screen.
+- **One source of truth for a secret.** The real password lives in the database; `.env.local` and Vercel are copies. Fill the copies from the file with a pipe, not by hand.
+- **Read the logs before guessing.** After the password was fixed, the 503 still looked like a password problem; one line in `vercel logs` named the real one.
+- **Code and data ship separately.** Merging site code doesn't change the database; the next publish does. A deploy can be ahead of the data it needs.
+- **Env var changes need a redeploy,** and password changes can take a minute to reach a connection pooler.
 
 ## 7. Interview prep
 
